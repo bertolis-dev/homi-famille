@@ -41,6 +41,18 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   await mum('POST', 'items/health', { title: 'Vaccin Max', member: M }); await mum('POST', 'items/health', { title: 'Vaccin Zoé', member: Z });
   const seen = (await zoe('GET', 'items')).j.map((i) => i.title); assert.deepEqual(seen, ['Vaccin Zoé']);
   for (const k of ['expense', 'task', 'health', 'paper', 'taskdone']) assert.equal((await zoe('POST', `items/${k}`, { title: 'x', member: Z, date: today(), amount: 1 })).s, 403, k);
+  // Listes : celle des parents reste invisible, ses lignes aussi, et un enfant ne peut pas y toucher.
+  const L = (await mum('POST', 'items/list', { title: 'Cadeaux', private: true })).j, E = (await mum('POST', 'items/entry', { list: L.id, title: 'Vélo' })).j, F = (await zoe('POST', 'items/list', { title: 'Films', private: true })).j;
+  assert.equal(E.private, true); assert.ok(!F.private); const both = async () => (await zoe('GET', 'items')).j.map((i) => i.title).filter((x) => ['Cadeaux', 'Vélo', 'Films'].includes(x)).sort();
+  assert.deepEqual(await both(), ['Films']);
+  for (const [m, x, b] of [['PATCH', `items/${L.id}`, { private: false }], ['PATCH', `items/${E.id}`, { title: 'x' }], ['DELETE', `items/${E.id}`], ['DELETE', `items/${L.id}`], ['POST', 'items/entry', { list: L.id, title: 'x' }]]) assert.equal((await zoe(m, x, b)).s, 404, m + x);
+  await mum('PATCH', `items/${L.id}`, { private: false }); assert.deepEqual(await both(), ['Cadeaux', 'Films', 'Vélo']);
+  await mum('PATCH', `items/${L.id}`, { private: true }); assert.deepEqual(await both(), ['Films']);
+  await mum('DELETE', `items/${L.id}`); assert.ok(!(await mum('GET', 'items')).j.some((i) => i.kind === 'entry')); await mum('DELETE', `items/${F.id}`);
+  // Agenda du téléphone : lisible sans session avec la bonne adresse, seulement.
+  const { path } = (await zoe('POST', 'calendrier')).j, cal = await nobody('GET', path);
+  assert.equal(cal.s, 200); assert.match(cal.x.toString(), /BEGIN:VCALENDAR[\s\S]*Anniversaire de Max/); assert.doesNotMatch(cal.x.toString(), /Loyer/);
+  assert.equal((await nobody('GET', path.replace(/.\.ics$/, (m) => (m[0] === 'A' ? 'B' : 'A') + '.ics'))).s, 404); assert.equal((await nobody('GET', path.replace(Z, M))).s, 404); assert.equal((await nobody('POST', 'calendrier')).s, 401);
   assert.equal((await zoe('POST', 'items/constructor', {})).s, 404);
   assert.equal((await zoe('POST', 'members', { name: 'Y', role: 'parent', birth: BORN })).s, 403);
   assert.equal((await mum('PATCH', `members/${ms[0].id}`, { name: 'Ana', role: 'enfant', birth: BORN, login: 'ana' })).s, 400);

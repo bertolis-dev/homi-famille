@@ -30,25 +30,35 @@ export const openFile = async (id) => {
   catch (e) { w?.close(); toast(e.message); }
 };
 let timer;
-export const toast = (t) => { S.toast = t; bump(); clearTimeout(timer); timer = setTimeout(() => { S.toast = null; bump(); }, 3800); };
+// `undo` : une action proposée dans le message, par exemple « Annuler ».
+export const toast = (t, undo) => { S.toast = t; S.undo = undo || null; bump(); clearTimeout(timer); timer = setTimeout(() => { S.toast = S.undo = null; bump(); }, undo ? 7000 : 3800); };
 // Lance une action et signale l'échec ; le serveur prévient ensuite tous les écrans.
 export const act = async (fn, ok) => { try { const r = await fn(); if (ok) toast(ok); return r ?? true; } catch (e) { toast(e.message); return false; } };
+// Montre le changement tout de suite, sans attendre le serveur ; s'il refuse, on revient en arrière.
+export const quick = async (x, change, fn, ok) => { const old = Object.fromEntries(Object.keys(change).map((k) => [k, x[k]])); Object.assign(x, change); bump(); const r = await act(fn, ok); if (!r) { Object.assign(x, old); bump(); } return r; };
 export const openDialog = (title, view) => { S.dialog = { title, view }; bump(); };
 export const closeDialog = () => { S.dialog = null; bump(); };
-export const loadItems = async () => { S.items = await api('GET', 'items'); bump(); };
-export const loadSchool = async () => { S.school = await api('GET', 'school'); bump(); };
+export const loadItems = async () => { S.items = await api('GET', 'items'); bump(); keep(); };
+export const loadSchool = async () => { S.school = await api('GET', 'school'); bump(); keep(); };
+// Dernière copie connue, gardée sur l'appareil tant qu'on y est connecté : HOMI s'ouvre aussitôt, même sans réseau.
+const COPY = 'homi-copie', PART = ['me', 'members', 'family', 'items', 'school', 'vac', 'many', 'demo', 'poll'];
+const keep = () => { try { if (S.me) localStorage.setItem(COPY, JSON.stringify(Object.fromEntries(PART.map((k) => [k, S[k]])))); else localStorage.removeItem(COPY); } catch { try { localStorage.removeItem(COPY); } catch {} } };
+export async function start() {
+  try { const c = JSON.parse((!API || session()) && localStorage.getItem(COPY) || 'null'); if (c?.me) { Object.assign(S, c, { ready: true, stale: true }); bump(); } } catch {}
+  await loadState();
+}
 let asked = 0, beat, checking = null;
 const syncSoon = () => { if (S.me && Date.now() - asked > 6e5) { asked = Date.now(); api('POST', 'school/sync', {}).catch(() => {}); } };
 export async function loadState() {
   try {
     const s = await api('GET', 'state');
     if (s.me) { const [items, school, vac] = await Promise.all([api('GET', 'items'), api('GET', 'school'), api('GET', 'vacances')]); Object.assign(S, { items, school, vac }); }
-    Object.assign(S, s, { me: s.me || null, ready: true, failed: null });
+    Object.assign(S, s, { me: s.me || null, ready: true, failed: null, stale: false, offline: false }); keep();
     if (s.me) try { localStorage.setItem('homi-deja', '1'); } catch {}
     if (!s.me) asked = 0;
     plan();
     bump(); syncSoon();
-  } catch (e) { S.failed = e.message; bump(); }
+  } catch (e) { S.failed = e.message; if (S.ready && S.me) { S.offline = true; plan(); } bump(); }
 }
 // Le serveur compte les changements : on ne relit que les rubriques dont le compteur a bougé.
 function check() { return (checking ??= look().finally(() => { checking = null; plan(); })); }
@@ -73,7 +83,7 @@ export const isParent = () => S.me?.role === 'parent';
 export const kids = () => S.members.filter((m) => m.role === 'enfant');
 export const mc = (id) => { const m = member(id); return m ? `m${m.color}` : 'mx'; };
 const D = (o) => { const f = new Intl.DateTimeFormat('fr-FR', o); return (s) => f.format(new Date(`${s}T12:00`)); };
-export const fmt = { long: D({ weekday: 'long', day: 'numeric', month: 'long' }), short: D({ weekday: 'short', day: 'numeric', month: 'short' }), full: D({ day: 'numeric', month: 'long', year: 'numeric' }), month: D({ month: 'long', year: 'numeric' }), dow: D({ weekday: 'short' }), wd: D({ weekday: 'long' }) };
+export const fmt = { long: D({ weekday: 'long', day: 'numeric', month: 'long' }), short: D({ weekday: 'short', day: 'numeric', month: 'short' }), full: D({ day: 'numeric', month: 'long', year: 'numeric' }), month: D({ month: 'long', year: 'numeric' }), mon: D({ month: 'short' }), dow: D({ weekday: 'short' }), wd: D({ weekday: 'long' }) };
 export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
 export const rel = (d) => { const n = diffDays(today(), d); return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : n < 0 ? `en retard de ${-n} jours` : n < 7 ? fmt.wd(d) : n < 60 ? `dans ${n} jours` : fmt.full(d); };
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });

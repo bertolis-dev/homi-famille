@@ -1,6 +1,6 @@
 # HOMI
 
-La vie de famille au même endroit : agenda, école (École Directe et Pronote), tâches et routines, courses, repas, budget, échéances, documents, santé, contacts, stocks, véhicules, animaux et voyages.
+La vie de famille au même endroit : agenda, école (École Directe et Pronote), tâches et routines, récompenses, courses, repas, listes, budget, échéances, urgences, documents, santé, contacts, stocks, véhicules, animaux et voyages.
 
 ## Lancer
 
@@ -41,6 +41,12 @@ Ne changez jamais `HOMI_KEY` : elle déchiffre les documents et les accès scola
 
 En ligne, une même installation accueille plusieurs familles ; sur un ordinateur, une seule. Chaque ligne de la base appartient à une famille et les requêtes passent par `server/scope.js`, qui refuse toute requête sans famille. `test/familles.test.js` vérifie qu'une famille ne peut ni voir ni modifier les données d'une autre.
 Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscription : HOMI n'envoie pas de courriel. Un parent peut supprimer sa famille et toutes ses données (Paramètres, Données).
+
+## Sur le téléphone
+
+- « Rechercher ou ajouter » comprend une phrase (`public/js/phrase.js`) : « judo Jules tous les mercredis 17h ».
+- HOMI s'ouvre sans réseau, en lecture : `public/sw.js` garde les pages et l'appareil garde la dernière copie des données jusqu'à la déconnexion.
+- Paramètres, « Agenda du téléphone » : chaque personne crée une adresse iCalendar en lecture seule. Elle contient ce que cette personne peut voir et cesse de fonctionner quand son mot de passe change.
 
 ## École
 

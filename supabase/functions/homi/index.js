@@ -12018,9 +12018,9 @@ var require_x509 = __commonJS({
         if (st2.supported) {
           switch (st2.type) {
             case 1:
-              var at2 = subtree.value.lastIndexOf("@");
-              st2.local = at2 === -1 ? null : subtree.value.substr(0, at2);
-              st2.host = subtree.value.substr(at2 + 1).toLowerCase();
+              var at3 = subtree.value.lastIndexOf("@");
+              st2.local = at3 === -1 ? null : subtree.value.substr(0, at3);
+              st2.host = subtree.value.substr(at3 + 1).toLowerCase();
               break;
             case 2:
             case 6:
@@ -12203,9 +12203,9 @@ var require_x509 = __commonJS({
         case 1:
           ok = typeof value2 === "string" && value2.lastIndexOf("@") !== -1;
           if (ok) {
-            var at2 = value2.lastIndexOf("@");
-            name.local = value2.substr(0, at2);
-            name.host = value2.substr(at2 + 1).toLowerCase();
+            var at3 = value2.lastIndexOf("@");
+            name.local = value2.substr(0, at3);
+            name.host = value2.substr(at3 + 1).toLowerCase();
           }
           break;
         case 2:
@@ -19026,7 +19026,7 @@ function binaryArray(read2) {
     const sizes = new Array(dims);
     for (let d4 = 0; d4 < dims; d4++)
       sizes[d4] = int32(x2, i + 12 + d4 * 8);
-    let at2 = i + 12 + dims * 8;
+    let at3 = i + 12 + dims * 8;
     return level(0);
     function level(d4) {
       const n3 = sizes[d4], xs2 = new Array(n3);
@@ -19036,13 +19036,13 @@ function binaryArray(read2) {
         return xs2;
       }
       for (let k2 = 0; k2 < n3; k2++) {
-        const length = int32(x2, at2);
-        at2 += 4;
+        const length = int32(x2, at3);
+        at3 += 4;
         if (length === -1) {
           xs2[k2] = null;
         } else {
-          xs2[k2] = read2(x2, at2);
-          at2 += length;
+          xs2[k2] = read2(x2, at3);
+          at3 += length;
         }
       }
       return xs2;
@@ -19083,26 +19083,26 @@ function clock(x2, i, end, zoned) {
   if (x2[i + 10] !== 32 || x2[i + 13] !== 58 || x2[i + 16] !== 58)
     return NaN;
   const hour = digits(x2, i + 11, 2), minute = digits(x2, i + 14, 2), second = digits(x2, i + 17, 2);
-  let at2 = i + 19, ms2 = 0;
-  if (x2[at2] === 46) {
+  let at3 = i + 19, ms2 = 0;
+  if (x2[at3] === 46) {
     let scale = 100;
-    for (at2++; at2 < end && x2[at2] >= 48 && x2[at2] <= 57; at2++) {
-      ms2 += (x2[at2] - 48) * scale;
+    for (at3++; at3 < end && x2[at3] >= 48 && x2[at3] <= 57; at3++) {
+      ms2 += (x2[at3] - 48) * scale;
       scale = scale / 10 | 0;
     }
   }
   let offset = 0;
   if (zoned) {
-    const sign = x2[at2];
-    if (sign !== 43 && sign !== 45 || end - at2 !== 3 && (end - at2 !== 6 || x2[at2 + 3] !== 58))
+    const sign = x2[at3];
+    if (sign !== 43 && sign !== 45 || end - at3 !== 3 && (end - at3 !== 6 || x2[at3 + 3] !== 58))
       return NaN;
-    offset = digits(x2, at2 + 1, 2) * 60 + (end - at2 === 6 ? digits(x2, at2 + 4, 2) : 0);
-    if (offset < 0 || digits(x2, at2 + 1, 2) < 0 || end - at2 === 6 && digits(x2, at2 + 4, 2) < 0)
+    offset = digits(x2, at3 + 1, 2) * 60 + (end - at3 === 6 ? digits(x2, at3 + 4, 2) : 0);
+    if (offset < 0 || digits(x2, at3 + 1, 2) < 0 || end - at3 === 6 && digits(x2, at3 + 4, 2) < 0)
       return NaN;
     sign === 45 && (offset = -offset);
-    at2 = end;
+    at3 = end;
   }
-  if (at2 !== end || month < 1 || day < 1 || hour < 0 || minute < 0 || second < 0)
+  if (at3 !== end || month < 1 || day < 1 || hour < 0 || minute < 0 || second < 0)
     return NaN;
   return Date.UTC(year, month - 1, day, hour, minute, second, ms2) - offset * 6e4;
 }
@@ -20376,7 +20376,7 @@ var largest = 1073741824;
 var long = /* @__PURE__ */ new Set([68, 84, 116, 100, 69, 78, 65, 86]);
 function Frames(onframe, shared = false, onerror = null) {
   const chunks = [], owned = /* @__PURE__ */ new WeakSet();
-  let data = null, owning = false, at2 = 0, part2 = null, filled = 0, paused = false, running = false, broken = false;
+  let data = null, owning = false, at3 = 0, part2 = null, filled = 0, paused = false, running = false, broken = false;
   return {
     push(x2) {
       if (broken)
@@ -20411,7 +20411,7 @@ function Frames(onframe, shared = false, onerror = null) {
   function settle() {
     if (!shared)
       return;
-    data && at2 < data.length && !owned.has(data) && (data = own3(data.subarray(at2)), at2 = 0);
+    data && at3 < data.length && !owned.has(data) && (data = own3(data.subarray(at3)), at3 = 0);
     for (let i = 0; i < chunks.length; i++)
       owned.has(chunks[i]) || (chunks[i] = own3(chunks[i]));
   }
@@ -20421,7 +20421,7 @@ function Frames(onframe, shared = false, onerror = null) {
     running = true;
     try {
       while (true) {
-        if (broken || paused || !(data && at2 < data.length || next()))
+        if (broken || paused || !(data && at3 < data.length || next()))
           break;
         part2 ? fill() : frame();
       }
@@ -20435,40 +20435,40 @@ function Frames(onframe, shared = false, onerror = null) {
     broken = true;
     chunks.length = 0;
     data = part2 = null;
-    at2 = filled = 0;
+    at3 = filled = 0;
     const error2 = Object.assign(new Error("The server sent a " + String.fromCharCode(type) + " message with an invalid length (" + length + ")"), { code: "PROTOCOL_ERROR" });
     onerror && onerror(error2);
     return true;
   }
   function next() {
     data = chunks.shift() || null;
-    at2 = 0;
+    at3 = 0;
     return data !== null;
   }
   function frame() {
-    const left = data.length - at2;
+    const left = data.length - at3;
     if (left < 5)
       return start3(5);
-    const length = data.readInt32BE(at2 + 1);
-    if (invalid(data[at2], length))
+    const length = data.readInt32BE(at3 + 1);
+    if (invalid(data[at3], length))
       return;
-    const end = at2 + 1 + length;
+    const end = at3 + 1 + length;
     if (end > data.length)
-      return start3(end - at2);
-    const begin = at2;
-    at2 = end;
+      return start3(end - at3);
+    const begin = at3;
+    at3 = end;
     onframe(data[begin], data, begin, end);
   }
   function start3(length) {
     part2 = Buffer2.allocUnsafe(length);
     shared && owned.add(part2);
-    filled = data.copy(part2, 0, at2);
-    at2 = data.length;
+    filled = data.copy(part2, 0, at3);
+    at3 = data.length;
   }
   function fill() {
-    const n3 = data.copy(part2, filled, at2, at2 + part2.length - filled);
+    const n3 = data.copy(part2, filled, at3, at3 + part2.length - filled);
     filled += n3;
-    at2 += n3;
+    at3 += n3;
     if (filled < part2.length)
       return;
     if (part2.length === 5) {
@@ -21127,7 +21127,7 @@ var ids = 1;
 var compiles = true;
 function Connection(ready2, options, events) {
   const { socket } = ready2, timers = options.timers, defer = timers.nextTick || default2.nextTick, { transform } = options, sent = [], unflushed = [], pending = [], running = /* @__PURE__ */ new Set(), open2 = /* @__PURE__ */ new Set(), prepared = /* @__PURE__ */ new Map(), plains = /* @__PURE__ */ new WeakMap(), out = Writer(), frames = Frames(frame, socket.shared, (error2) => (connection2.fatal = error2, socket.destroy()));
-  let stash = null, heard = timers.now(), at2 = heard, rolling = false, fence = null, drained = null, status = ready2.status, flushing = false, closed = null, closing = null, portals = 0, traced3 = 0, epoch2 = 0;
+  let stash = null, heard = timers.now(), at3 = heard, rolling = false, fence = null, drained = null, status = ready2.status, flushing = false, closed = null, closing = null, portals = 0, traced3 = 0, epoch2 = 0;
   const connection2 = {
     id: ids++,
     host: ready2.host,
@@ -21171,7 +21171,7 @@ function Connection(ready2, options, events) {
     ref: () => socket.ref(),
     unref: () => socket.unref()
   };
-  socket.ondata = (x2) => (heard = at2 = timers.now(), frames.push(x2));
+  socket.ondata = (x2) => (heard = at3 = timers.now(), frames.push(x2));
   socket.ondrain = ondrain;
   socket.onclose = onclose;
   ready2.rest && ready2.rest.length && frames.push(ready2.rest);
@@ -21381,8 +21381,8 @@ function Connection(ready2, options, events) {
     const b2 = x2.batch, error2 = x2.own || x2.error;
     b2.aborted = error2;
     let synced = !x2.nosync && x2.synced;
-    const at3 = sent.indexOf(x2);
-    for (let i = at3 === -1 ? sent.length : at3 + 1; i < sent.length; ) {
+    const at4 = sent.indexOf(x2);
+    for (let i = at4 === -1 ? sent.length : at4 + 1; i < sent.length; ) {
       const y2 = sent[i];
       if (y2.batch === b2) {
         sent.splice(i, 1);
@@ -21426,7 +21426,7 @@ function Connection(ready2, options, events) {
     x2.cost >= notable && connection2.notables--;
   }
   function timed(x2) {
-    const t = at2;
+    const t = at3;
     if (x2.cost !== void 0) {
       uncost(x2);
       const sample = t - connection2.headSince, c4 = x2.query.cost;
@@ -21801,9 +21801,9 @@ function Connection(ready2, options, events) {
     unflushed.push(trace);
   }
   function stamp() {
-    const at3 = now();
+    const at4 = now();
     for (const trace of unflushed)
-      trace.sent = at3;
+      trace.sent = at4;
     unflushed.length = 0;
   }
   function first() {
@@ -21822,13 +21822,13 @@ function Connection(ready2, options, events) {
     if (!stash)
       return;
     const { type, x: x2 } = stash;
-    at2 = timers.now();
+    at3 = timers.now();
     dispatch(type, x2, 0, x2.length);
     stash = null;
     wake();
   }
   function wake() {
-    at2 = timers.now();
+    at3 = timers.now();
     frames.resume();
   }
   function dispatch(type, x2, start3, end) {
@@ -22395,10 +22395,10 @@ function read(state, array, text3, from) {
   }
 }
 function compile(columns3, array, text3, from) {
-  const locals = [], body = ["let l = 0"], at2 = "x, i, i + l";
+  const locals = [], body = ["let l = 0"], at3 = "x, i, i + l";
   columns3.forEach((c4, j2) => {
     c4.decode ? locals.push("d" + j2 + " = c[" + j2 + "].decode") : c4.parser && locals.push("p" + j2 + " = c[" + j2 + "].parser");
-    const value2 = c4.decode ? "d" + j2 + "(" + at2 + ")" : c4.parser ? "p" + j2 + "(text(" + at2 + "))" : "text(" + at2 + ")";
+    const value2 = c4.decode ? "d" + j2 + "(" + at3 + ")" : c4.parser ? "p" + j2 + "(text(" + at3 + "))" : "text(" + at3 + ")";
     body.push(
       "l = (x[i] << 24) | (x[i + 1] << 16) | (x[i + 2] << 8) | x[i + 3]",
       "i += 4",
@@ -23356,10 +23356,10 @@ function Subscribe(postgres2, options) {
         transaction2 = null;
         return run2(() => commit(done3));
       }
-      const at2 = transaction2 || {};
-      info.lsn = at2.lsn && lsnToString(at2.lsn);
-      info.time = at2.time;
-      info.xid = at2.xid;
+      const at3 = transaction2 || {};
+      info.lsn = at3.lsn && lsnToString(at3.lsn);
+      info.time = at3.time;
+      info.xid = at3.xid;
       run2(() => handle(x2, info));
     }
     function run2(fn) {
@@ -23377,9 +23377,9 @@ function Subscribe(postgres2, options) {
       }
     }
     function drain() {
-      const at2 = queue;
-      at2.then(() => {
-        if (queue !== at2)
+      const at3 = queue;
+      at3.then(() => {
+        if (queue !== at3)
           return queue && drain();
         queue = null;
         stopped || failed || stream.resume();
@@ -24172,7 +24172,7 @@ function parseTransform(x2) {
 function parseUrl(url) {
   if (!url || typeof url !== "string")
     return { url: { searchParams: /* @__PURE__ */ new Map() }, targets: [] };
-  const rest = url.slice(url.indexOf("://") + 3), end = rest.search(/[/?]/), authority = end === -1 ? rest : rest.slice(0, end), at2 = authority.lastIndexOf("@"), userinfo = at2 === -1 ? "" : authority.slice(0, at2), colon = userinfo.indexOf(":"), tail = new URL("postgres://x" + (end === -1 ? "" : rest.slice(end)));
+  const rest = url.slice(url.indexOf("://") + 3), end = rest.search(/[/?]/), authority = end === -1 ? rest : rest.slice(0, end), at3 = authority.lastIndexOf("@"), userinfo = at3 === -1 ? "" : authority.slice(0, at3), colon = userinfo.indexOf(":"), tail = new URL("postgres://x" + (end === -1 ? "" : rest.slice(end)));
   return {
     url: {
       username: decode(colon === -1 ? userinfo : userinfo.slice(0, colon)),
@@ -24180,7 +24180,7 @@ function parseUrl(url) {
       pathname: decode(tail.pathname),
       searchParams: tail.searchParams
     },
-    targets: authority.slice(at2 + 1) ? split2(authority.slice(at2 + 1), decode) : []
+    targets: authority.slice(at3 + 1) ? split2(authority.slice(at3 + 1), decode) : []
   };
 }
 function decode(x2) {
@@ -24569,6 +24569,12 @@ var KINDS = {
     f2("place", "Lieu")
   ], hidden: [f2("trip", "", "text", req)] },
   pack: { name: "un objet", read: "all", write: "all", fields: [f2("title", "Objet", "text", req), f2("member", "Pour", "member")], hidden: [f2("trip", "", "text", req), f2("done", "", "bool")] },
+  usual: { name: "un article habituel", read: "all", write: "all", fields: [f2("title", "Article", "text", req), f2("qty", "Quantité", "text", half), f2("aisle", "Rayon", "select", { ...half, options: opt(AISLES) })] },
+  reward: { name: "une récompense", read: "all", write: "parents", fields: [f2("title", "Récompense", "text", req), f2("points", "Coût en points", "number", { ...req, max: 1e4 })] },
+  spent: { name: "un échange", read: "all", write: "parents", fields: [f2("member", "Enfant", "member", req), f2("title", "Récompense", "text", req), f2("points", "Points", "number", { ...req, ...half, max: 1e4 }), f2("date", "Date", "date", { ...req, ...half })] },
+  // « private » : réservé aux parents. Les lignes d'une liste suivent leur liste (server/items.js).
+  list: { name: "une liste", read: "all", write: "all", fields: [f2("title", "Nom de la liste", "text", req), f2("private", "Visible par les parents seulement", "bool")] },
+  entry: { name: "une ligne", read: "all", write: "all", fields: [f2("title", "Texte", "text", req), f2("note", "Note", "long")], hidden: [f2("list", "", "text", req), f2("done", "", "bool"), f2("private", "", "bool")] },
   note: { name: "un mot", read: "all", write: "all", fields: [f2("title", "Message", "long", req), f2("pinned", "Garder en haut", "bool")] }
 };
 var allFields = (k2) => [...KINDS[k2].fields, ...KINDS[k2].hidden || []];
@@ -24682,6 +24688,7 @@ async function validate(store, kind, input, before = {}) {
 var isParent = (me2) => me2.role === "parent";
 var canRead = (me2, kind, data) => {
   const r2 = KINDS[kind]?.read;
+  if (data.private && !isParent(me2)) return false;
   return r2 === "all" || r2 && isParent(me2) || r2 === "own" && data.member === me2.id;
 };
 var canWrite = (me2, kind) => KINDS[kind]?.write === "all" || KINDS[kind]?.write === "parents" && isParent(me2);
@@ -24690,10 +24697,20 @@ var mustWrite = (me2, kind) => {
   if (!canWrite(me2, kind)) throw new Refus(403, "Seuls les parents peuvent modifier cette rubrique.");
 };
 var listItems = async (store, me2) => (await store.all("SELECT * FROM items WHERE family=:fam ORDER BY created")).map(view2).filter((i) => canRead(me2, i.kind, i));
+async function follow(store, me2, kind, data) {
+  if (kind === "entry") {
+    const l2 = await store.get(`SELECT data FROM items WHERE family=:fam AND kind='list' AND id=?`, data.list), d4 = l2 && JSON.parse(l2.data);
+    if (!d4 || d4.private && !isParent(me2)) throw new Refus(404, "Cette liste n’existe plus.");
+    if (d4.private) data.private = true;
+    else delete data.private;
+  }
+  if (kind === "list" && !isParent(me2)) delete data.private;
+  return data;
+}
 async function createItem(store, me2, kind, input) {
   if (!Object.hasOwn(KINDS, kind)) throw new Refus(404, "Rubrique inconnue.");
   mustWrite(me2, kind);
-  const data = await validate(store, kind, input), id = newId(), now2 = Date.now();
+  const data = await follow(store, me2, kind, await validate(store, kind, input)), id = newId(), now2 = Date.now();
   await store.run("INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)", id, kind, JSON.stringify(data), me2.id, now2, now2);
   return { ...data, id, kind };
 }
@@ -24702,19 +24719,31 @@ var find = async (store, id) => {
   if (!r2) throw new Refus(404, "Cet élément a déjà été supprimé.");
   return r2;
 };
-async function updateItem(store, me2, id, input) {
+var reach = async (store, me2, id) => {
   const r2 = await find(store, id);
   mustWrite(me2, r2.kind);
-  const data = await validate(store, r2.kind, input, JSON.parse(r2.data));
+  if (!canRead(me2, r2.kind, JSON.parse(r2.data))) throw new Refus(404, "Cet élément a déjà été supprimé.");
+  return r2;
+};
+async function updateItem(store, me2, id, input) {
+  const r2 = await reach(store, me2, id);
+  const data = await follow(store, me2, r2.kind, await validate(store, r2.kind, input, JSON.parse(r2.data)));
   await store.run("UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?", JSON.stringify(data), Date.now(), id);
+  if (r2.kind === "list") for (const e of await store.all(`SELECT id, data FROM items WHERE family=:fam AND kind='entry' AND ${store.field("list")}=?`, id)) {
+    const d4 = JSON.parse(e.data);
+    if (!!d4.private !== !!data.private) {
+      d4.private = !!data.private;
+      await store.run("UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?", JSON.stringify(d4), Date.now(), e.id);
+    }
+  }
   return { ...data, id, kind: r2.kind };
 }
 async function deleteItem(store, me2, id) {
-  const r2 = await find(store, id);
-  mustWrite(me2, r2.kind);
+  const r2 = await reach(store, me2, id);
   if (r2.kind === "note" && !isParent(me2) && r2.author !== me2.id) throw new Refus(403, "Ce mot a été écrit par quelqu’un d’autre.");
   await store.run("DELETE FROM items WHERE family=:fam AND id=?", id);
   if (r2.kind === "trip") await store.run(`DELETE FROM items WHERE family=:fam AND kind IN('pack','step') AND ${store.field("trip")}=?`, id);
+  if (r2.kind === "list") await store.run(`DELETE FROM items WHERE family=:fam AND kind='entry' AND ${store.field("list")}=?`, id);
   if (r2.kind === "routine") await store.run(`DELETE FROM items WHERE family=:fam AND kind='check' AND ${store.field("routine")}=?`, id);
 }
 async function toggleTask(store, me2, id) {
@@ -30933,6 +30962,49 @@ async function restoreBackup(base, password2, stream, { max: max2, room, alone: 
   }
 }
 
+// server/ics.js
+init_globales();
+var RULE = { daily: "DAILY", weekly: "WEEKLY", biweekly: "WEEKLY;INTERVAL=2", monthly: "MONTHLY", quarterly: "MONTHLY;INTERVAL=3", yearly: "YEARLY" };
+var ZONE = ["BEGIN:VTIMEZONE", "TZID:Europe/Paris", "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "TZNAME:CEST", "DTSTART:19700329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT", "BEGIN:STANDARD", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "TZNAME:CET", "DTSTART:19701025T030000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD", "END:VTIMEZONE"];
+var esc = (s) => String(s).replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+var fold = (l2) => {
+  let out = "", n3 = 0;
+  for (const c4 of l2) {
+    const b2 = Buffer2.byteLength(c4);
+    if (n3 + b2 > 73) {
+      out += "\r\n ";
+      n3 = 1;
+    }
+    out += c4;
+    n3 += b2;
+  }
+  return out;
+};
+var d8 = (d4) => d4.replace(/-/g, "");
+var at2 = (d4, t) => `${d8(d4)}T${t.replace(":", "")}00`;
+function calendar(name, items, members) {
+  const who = (ids2) => members.filter((m2) => ids2?.includes(m2.id)).map((m2) => m2.name).join(", "), stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:]|\.\d+/g, "");
+  const list = [
+    ...items.filter((i) => i.kind === "event").map((e) => ({ ...e, title: who(e.members) && !members.every((m2) => e.members.includes(m2.id)) ? `${e.title} (${who(e.members)})` : e.title })),
+    ...items.filter((i) => i.kind === "trip").map((t) => ({ ...t, title: `Voyage : ${t.title}` })),
+    ...members.filter((m2) => m2.birth).map((m2) => ({ id: `n${m2.id}`, title: `Anniversaire de ${m2.name}`, date: m2.birth, repeat: "yearly" }))
+  ];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HOMI//Agenda//FR", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(`HOMI ${name}`)}`, "X-WR-TIMEZONE:Europe/Paris", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", ...ZONE];
+  for (const e of list) {
+    lines.push("BEGIN:VEVENT", `UID:${e.id}@homi`, `DTSTAMP:${stamp}`, `SUMMARY:${esc(e.title)}`);
+    if (e.time) {
+      const h2 = +e.time.slice(0, 2), last = e.end || e.date;
+      const [ed, et2] = e.endTime ? [last, e.endTime] : h2 < 23 ? [last, `${String(h2 + 1).padStart(2, "0")}${e.time.slice(2)}`] : [last, "23:59"];
+      lines.push(`DTSTART;TZID=Europe/Paris:${at2(e.date, e.time)}`, `DTEND;TZID=Europe/Paris:${at2(ed, et2)}`, "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT30M", `DESCRIPTION:${esc(e.title)}`, "END:VALARM");
+    } else lines.push(`DTSTART;VALUE=DATE:${d8(e.date)}`, `DTEND;VALUE=DATE:${d8(addDays(e.end || e.date, 1))}`);
+    if (RULE[e.repeat]) lines.push(`RRULE:FREQ=${RULE[e.repeat]}${e.until ? `;UNTIL=${d8(e.until)}${e.time ? "T235959Z" : ""}` : ""}`);
+    if (e.place) lines.push(`LOCATION:${esc(e.place)}`);
+    if (e.note) lines.push(`DESCRIPTION:${esc(e.note)}`);
+    lines.push("END:VEVENT");
+  }
+  return [...lines, "END:VCALENDAR", ""].map(fold).join("\r\n");
+}
+
 // server/api.js
 var MAX_FILE = 10 * 1024 * 1024;
 var DAY = 864e5;
@@ -31241,6 +31313,8 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       const end = Date.now() + 6e4;
       return { url: `files/${id}?e=${end}&s=${store.sign(`${id}.${end}`)}` };
     }],
+    // Adresse personnelle de l'agenda, à donner au téléphone. Elle change avec le mot de passe, ce qui coupe l'ancienne.
+    ["POST", /^\/api\/calendrier$/, ({ me: me2 }) => ({ path: `calendrier/${me2.id}/${calKey(me2)}.ics` })],
     ["GET", /^\/api\/school$/, ({ me: me2, store }) => school.snapshot(store, me2)],
     ["POST", /^\/api\/school\/connect$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       parents(me2);
@@ -31317,6 +31391,13 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       return c4 ? JSON.parse(c4.value) : [];
     }
   }
+  const calKey = (m2) => base.sign(`agenda.${m2.id}.${m2.pass}`);
+  async function phoneCalendar(id, key2) {
+    const m2 = await base.get("SELECT * FROM members WHERE id=?", id);
+    if (!m2?.pass || !same2(key2, calKey(m2))) throw new Refus(404, "Cette adresse d’agenda n’est plus valable.");
+    const store = scoped(base, m2.family), f4 = await store.get("SELECT name FROM families WHERE id=:fam");
+    return new Response(calendar(f4.name, await listItems(store, m2), await store.all("SELECT id, name, birth FROM members WHERE family=:fam")), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="homi.ics"' } });
+  }
   async function download(id, q2) {
     const end = Number(q2.get("e"));
     const f4 = end > Date.now() && same2(q2.get("s") || "", base.sign(`${id}.${end}`)) && await base.get("SELECT * FROM files WHERE id=?", id), data = f4 && await base.getFile(id);
@@ -31333,10 +31414,12 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     let r2;
     try {
       const file = req2.method === "GET" && /^\/api\/files\/([\w-]+)$/.exec(path);
+      const cal = req2.method === "GET" && /^\/api\/calendrier\/([\w-]+)\/([\w-]+)\.ics$/.exec(path);
       if (req2.method !== "GET" && req2.headers.get("x-homi") !== "1") throw new Refus(403, "Demande refusée.");
       const key2 = `${req2.method} ${path}`;
       let out;
       if (file) out = await download(file[1], new URL(req2.url).searchParams);
+      else if (cal) out = await phoneCalendar(cal[1], cal[2]);
       else if (Object.hasOwn(open2, key2)) out = await open2[key2](req2, ip);
       else {
         const me2 = await sessionMember(base, req2);

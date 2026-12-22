@@ -1,10 +1,12 @@
 import { html, useState, useEffect } from '../../vendor/preact.js';
-import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, act, api, openDialog, nextBirthday } from '../store.js';
+import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, api, quick, nextBirthday } from '../store.js';
 import { Icon, Who, Face, Empty, Panel, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';
 import { RoutineList } from './tasks.js';
 import { Scene, phase } from '../scene.js';
 import { PartyBanner, feted } from '../fete.js';
+import { command } from '../chercher.js';
+import { Start } from '../depart.js';
 
 const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
 const plus1h = (t) => `${String(Math.min(23, +t.slice(0, 2) + 1)).padStart(2, '0')}:${t.slice(3)}`;
@@ -40,10 +42,6 @@ function Day({ day }) {
     <ul class="list daylist">${lanes.flatMap((l) => l.blocks.map((b) => ({ ...b, m: l.m }))).sort((x, y) => (x.a < y.a ? -1 : 1)).map((b) => html`<li key=${b.m.id + b.key}><span class="num" style="width:3.1rem;font-weight:600">${b.a}</span><button class="open" onClick=${() => openBlock(b)}><b>${b.title}</b><div class="small soft">Jusqu’à ${b.z}${b.sub ? ` · ${b.sub}` : ''}</div></button>${b.m.id === '*' ? html`<span class="small soft">Tous</span>` : html`<${Who} id=${b.m.id} />`}</li>`)}</ul>
     ${free && !whole.length && html`<${Empty}>Rien de prévu. Profitez-en.<//>`}`;
 }
-export function quickAdd() {
-  const list = [['event', 'Rendez-vous', 'Dans l’agenda de la famille', 'agenda', { date: today() }], ['shopping', 'Article à acheter', 'Sur la liste de courses', 'cart'], ['task', 'Tâche', 'À confier à quelqu’un', 'tasks', { due: today() }], ['note', 'Mot pour la famille', 'Affiché sur l’accueil', 'note'], ['expense', 'Dépense', 'Dans le budget du mois', 'money', { date: today(), by: S.me.id }], ['paper', 'Document', 'Avec son fichier et sa date d’expiration', 'house']];
-  openDialog('Ajouter', () => html`<div class="choice">${list.filter(([k]) => isParent() || ['event', 'shopping', 'note'].includes(k)).map(([k, t, d, i, p]) => html`<button key=${k} class="with" onClick=${() => addItem(k, p)}><${Icon} n=${i} /><span><b>${t}</b><span class="small soft">${d}</span></span></button>`)}</div>`);
-}
 export function Home() {
   const [shift, setShift] = useState(0), t = today(), day = addDays(t, shift);
   const mine = (x) => isParent() || !x.member || x.member === S.me.id;
@@ -57,11 +55,11 @@ export function Home() {
   const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event'), day, day).length;
   const sum = [!shift && (tasks.length ? many(tasks.length, 'chose à faire', 'choses à faire')  : 'rien d’urgent'), meets > 0 && many(meets, 'rendez-vous', 'rendez-vous'), hw.length > 0 && many(hw.length, 'devoir à venir', 'devoirs à venir')].filter(Boolean).join(', ') || 'rien de prévu';
   const soon = S.members.filter((m) => m.birth).map((m) => ({ m, ...nextBirthday(m) })).filter((b) => b.days > 0 && b.days <= 30 && b.age > 0).sort((a, b) => a.days - b.days)[0];
-  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.id !== S.me.id ? `${soon.m.name} fête ses` : isParent() ? 'Vous fêtez vos' : 'Tu fêtes tes'} ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${quickAdd} /></div></div><${Scene} members=${S.members} when=${now} party=${feted().length > 0} /></header>
-    <${PartyBanner} />
+  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.id !== S.me.id ? `${soon.m.name} fête ses` : isParent() ? 'Vous fêtez vos' : 'Tu fêtes tes'} ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${command} /></div></div><${Scene} members=${S.members} when=${now} party=${feted().length > 0} /></header>
+    <${PartyBanner} /><${Start} />
     <section class="panel" aria-label="La journée">${(hol || vac) && html`<p class="small" style="margin-bottom:10px"><span class="tag sun">${hol || vac.title}</span></p>`}<${Day} day=${day} /></section>
     <div class="cols"><div class="stack">
-      <${Panel} icon="tasks" title="À faire aujourd’hui" action=${html`<a class="link" href="#/taches">Toutes les tâches</a>`}>${tasks.length ? html`<ul class="list">${tasks.slice(0, 8).map((x) => html`<${TaskRow} key=${x.id} t=${x} />`)}</ul>` : html`<${Empty}>Tout est fait pour aujourd’hui.<//>`}<//>
+      <${Panel} icon="tasks" title="À faire aujourd’hui" action=${html`<a class="link" href="#/taches">Tout voir</a>`}>${tasks.length ? html`<ul class="list">${tasks.slice(0, 8).map((x) => html`<${TaskRow} key=${x.id} t=${x} />`)}</ul>` : html`<${Empty}>Tout est fait pour aujourd’hui.<//>`}<//>
       ${routineKids.map((k) => html`<${Panel} key=${k.id} icon="check" title=${`Routine de ${k.name}`}><${RoutineList} kid=${k.id} /><//>`)}
       ${(S.school.students.length > 0) && html`<${Panel} icon="school" title="Devoirs à venir" action=${html`<a class="link" href="#/ecole">Ouvrir l’école</a>`}>${hw.length ? html`<ul class="list">${hw.slice(0, 8).map((h, i) => html`<${HwRow} key=${h.s.id + h.id + i} h=${h} s=${h.s} who />`)}</ul>` : html`<${Empty}>Aucun devoir dans les trois prochains jours.<//>`}<//>`}
     </div><div class="stack">
@@ -72,4 +70,6 @@ export function Home() {
       <${Panel} icon="note" title="Mots de la famille" action=${html`<button class="link" onClick=${() => addItem('note')}>Écrire</button>`}>${notes.length ? html`<ul class="list">${notes.map((n) => html`<li key=${n.id}><button class="open pre" onClick=${() => editItem(n)}>${n.title}</button><${Who} id=${n.author} /></li>`)}</ul>` : html`<${Empty}>Laissez un mot, comme sur le frigo.<//>`}<//>
     </div></div>`;
 }
-export const HwRow = ({ h, s, who }) => html`<li class=${h.done ? 'done' : ''}><input type="checkbox" class="check" checked=${h.done} aria-label=${`Fait : ${h.subject}`} onChange=${() => act(() => api('POST', 'school/homework', { student: s.id, id: h.id, done: !h.done }))} /><div class="grow"><b>${h.subject}</b> ${h.test && html`<span class="tag sun">Contrôle</span>`}<div class="small soft pre">${h.text || 'Pas de détail fourni par l’école.'}</div></div>${who && html`<div style="text-align:right">${s.member ? html`<${Who} id=${s.member} />` : html`<span class="small soft">${s.name}</span>`}<div class="small soft">${cap(rel(h.due))}</div></div>`}</li>`;
+// L'accueil affiche des copies : on coche le devoir d'origine.
+const HW = (s, h) => s.data.homework.find((x) => x.id === h.id);
+export const HwRow = ({ h, s, who }) => html`<li class=${h.done ? 'done' : ''}><input type="checkbox" class="check" checked=${h.done} aria-label=${`Fait : ${h.subject}`} onChange=${() => quick(HW(s, h), { done: !h.done }, () => api('POST', 'school/homework', { student: s.id, id: h.id, done: !h.done }))} /><div class="grow"><b>${h.subject}</b> ${h.test && html`<span class="tag sun">Contrôle</span>`}<div class="small soft pre">${h.text || 'Pas de détail fourni par l’école.'}</div></div>${who && html`<div style="text-align:right">${s.member ? html`<${Who} id=${s.member} />` : html`<span class="small soft">${s.name}</span>`}<div class="small soft">${cap(rel(h.due))}</div></div>`}</li>`;

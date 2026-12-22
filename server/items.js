@@ -35,6 +35,7 @@ export async function validate(store, kind, input, before = {}) {
 const isParent = (me) => me.role === 'parent';
 export const canRead = (me, kind, data) => {
   const r = KINDS[kind]?.read;
+  if (data.private && !isParent(me)) return false;
   return r === 'all' || (r && isParent(me)) || (r === 'own' && data.member === me.id);
 };
 const canWrite = (me, kind) => KINDS[kind]?.write === 'all' || (KINDS[kind]?.write === 'parents' && isParent(me));
@@ -42,25 +43,35 @@ const view = (r) => ({ ...JSON.parse(r.data), id: r.id, kind: r.kind, author: r.
 const mustWrite = (me, kind) => { if (!canWrite(me, kind)) throw new Refus(403, 'Seuls les parents peuvent modifier cette rubrique.'); };
 
 export const listItems = async (store, me) => (await store.all('SELECT * FROM items WHERE family=:fam ORDER BY created')).map(view).filter((i) => canRead(me, i.kind, i));
+// Une ligne prend la confidentialité de sa liste ; un enfant ne peut ni viser ni créer une liste réservée aux parents.
+async function follow(store, me, kind, data) {
+  if (kind === 'entry') { const l = await store.get(`SELECT data FROM items WHERE family=:fam AND kind='list' AND id=?`, data.list), d = l && JSON.parse(l.data); if (!d || (d.private && !isParent(me))) throw new Refus(404, 'Cette liste n’existe plus.'); if (d.private) data.private = true; else delete data.private; }
+  if (kind === 'list' && !isParent(me)) delete data.private;
+  return data;
+}
 export async function createItem(store, me, kind, input) {
   if (!Object.hasOwn(KINDS, kind)) throw new Refus(404, 'Rubrique inconnue.');
   mustWrite(me, kind);
-  const data = await validate(store, kind, input), id = newId(), now = Date.now();
+  const data = await follow(store, me, kind, await validate(store, kind, input)), id = newId(), now = Date.now();
   await store.run('INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)', id, kind, JSON.stringify(data), me.id, now, now);
   return { ...data, id, kind };
 }
 const find = async (store, id) => { const r = await store.get('SELECT * FROM items WHERE family=:fam AND id=?', id); if (!r) throw new Refus(404, 'Cet élément a déjà été supprimé.'); return r; };
+// On ne modifie que ce qu'on a le droit de voir.
+const reach = async (store, me, id) => { const r = await find(store, id); mustWrite(me, r.kind); if (!canRead(me, r.kind, JSON.parse(r.data))) throw new Refus(404, 'Cet élément a déjà été supprimé.'); return r; };
 export async function updateItem(store, me, id, input) {
-  const r = await find(store, id); mustWrite(me, r.kind);
-  const data = await validate(store, r.kind, input, JSON.parse(r.data));
+  const r = await reach(store, me, id);
+  const data = await follow(store, me, r.kind, await validate(store, r.kind, input, JSON.parse(r.data)));
   await store.run('UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?', JSON.stringify(data), Date.now(), id);
+  if (r.kind === 'list') for (const e of await store.all(`SELECT id, data FROM items WHERE family=:fam AND kind='entry' AND ${store.field('list')}=?`, id)) { const d = JSON.parse(e.data); if (!!d.private !== !!data.private) { d.private = !!data.private; await store.run('UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?', JSON.stringify(d), Date.now(), e.id); } }
   return { ...data, id, kind: r.kind };
 }
 export async function deleteItem(store, me, id) {
-  const r = await find(store, id); mustWrite(me, r.kind);
+  const r = await reach(store, me, id);
   if (r.kind === 'note' && !isParent(me) && r.author !== me.id) throw new Refus(403, 'Ce mot a été écrit par quelqu’un d’autre.');
   await store.run('DELETE FROM items WHERE family=:fam AND id=?', id);
   if (r.kind === 'trip') await store.run(`DELETE FROM items WHERE family=:fam AND kind IN('pack','step') AND ${store.field('trip')}=?`, id);
+  if (r.kind === 'list') await store.run(`DELETE FROM items WHERE family=:fam AND kind='entry' AND ${store.field('list')}=?`, id);
   if (r.kind === 'routine') await store.run(`DELETE FROM items WHERE family=:fam AND kind='check' AND ${store.field('routine')}=?`, id);
 }
 // Une tâche répétée passe à la prochaine date ; les points vont à la personne qui l'a faite.

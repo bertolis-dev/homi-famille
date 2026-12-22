@@ -18,7 +18,7 @@ function confetti(cv, n) {
   // Deux gerbes partent des coins du bas, puis retombent en flottant.
   const bits = Array.from({ length: n }, (_, i) => { const left = i % 2, a = (left ? -1 : 1) * (0.25 + Math.random() * 0.6), v = (0.55 + Math.random() * 0.6) * Math.sqrt(H) * 0.62; return { x: left ? W : 0, y: H * 0.95, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, r: Math.random() * 6, s: 5 + Math.random() * 5, c: col[i % 6], w: 0.05 + Math.random() * 0.12, round: i % 5 === 0 }; });
   const draw = (b) => { g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.fillStyle = b.c; if (b.round) { g.beginPath(); g.arc(0, 0, b.s / 2, 0, 7); g.fill(); } else { g.scale(1, Math.cos(b.r * 2)); g.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 1.6); } g.restore(); };
-  // Appareil réglé sur « moins d'animations » : des confettis posés autour du gâteau, immobiles.
+  // Appareil réglé sur « moins d'animations » : des confettis posés autour du gâteau, immobiles.
   if (calm()) { for (const b of bits) { const a = Math.random() * 6.3, d = 0.62 + Math.random() * 0.5; draw({ ...b, x: W / 2 + Math.cos(a) * d * W / 2, y: H / 2 + Math.sin(a) * d * H / 2 }); } return () => {}; }
   let id, last = performance.now();
   const step = (t) => {

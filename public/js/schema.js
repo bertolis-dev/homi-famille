@@ -76,6 +76,12 @@ export const KINDS = {
   step: { name: 'une étape', read: 'all', write: 'all', fields: [
     f('title', 'Au programme', 'text', req), f('date', 'Jour', 'date', { ...req, ...half }), f('time', 'Heure', 'time', half), f('place', 'Lieu')], hidden: [f('trip', '', 'text', req)] },
   pack: { name: 'un objet', read: 'all', write: 'all', fields: [f('title', 'Objet', 'text', req), f('member', 'Pour', 'member')], hidden: [f('trip', '', 'text', req), f('done', '', 'bool')] },
+  usual: { name: 'un article habituel', read: 'all', write: 'all', fields: [f('title', 'Article', 'text', req), f('qty', 'Quantité', 'text', half), f('aisle', 'Rayon', 'select', { ...half, options: opt(AISLES) })] },
+  reward: { name: 'une récompense', read: 'all', write: 'parents', fields: [f('title', 'Récompense', 'text', req), f('points', 'Coût en points', 'number', { ...req, max: 10000 })] },
+  spent: { name: 'un échange', read: 'all', write: 'parents', fields: [f('member', 'Enfant', 'member', req), f('title', 'Récompense', 'text', req), f('points', 'Points', 'number', { ...req, ...half, max: 10000 }), f('date', 'Date', 'date', { ...req, ...half })] },
+  // « private » : réservé aux parents. Les lignes d'une liste suivent leur liste (server/items.js).
+  list: { name: 'une liste', read: 'all', write: 'all', fields: [f('title', 'Nom de la liste', 'text', req), f('private', 'Visible par les parents seulement', 'bool')] },
+  entry: { name: 'une ligne', read: 'all', write: 'all', fields: [f('title', 'Texte', 'text', req), f('note', 'Note', 'long')], hidden: [f('list', '', 'text', req), f('done', '', 'bool'), f('private', '', 'bool')] },
   note: { name: 'un mot', read: 'all', write: 'all', fields: [f('title', 'Message', 'long', req), f('pinned', 'Garder en haut', 'bool')] },
 };
 export const allFields = (k) => [...KINDS[k].fields, ...(KINDS[k].hidden || [])];

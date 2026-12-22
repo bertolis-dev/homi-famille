@@ -1,4 +1,4 @@
-// Dates civiles « AAAA-MM-JJ », sans fuseau : partagé entre le serveur et le navigateur.
+// Dates civiles « AAAA-MM-JJ », sans fuseau : partagé entre le serveur et le navigateur.
 const p2 = (n) => String(n).padStart(2, '0');
 export const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export const isoTime = (d) => `${iso(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}`;

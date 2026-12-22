@@ -5,5 +5,5 @@ const WORDS = [['Animaux', 'croquette litiere'], ['Bébé', 'couche bebe petit p
   ['Fruits et légumes', 'pomme banane orange citron tomate carotte oignon courgette salade poireau ail avocat fraise poire champignon concombre poivron epinard brocoli raisin kiwi persil aubergine chou haricot patate']];
 export const flat = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe');
 export const aisleOf = (t) => { const w = flat(t).split(/[^a-z]+/), s = flat(t); return WORDS.find(([, l]) => l.split(' ').some((k) => (k.length < 4 ? w.some((x) => x === k || x === `${k}s`) : w.some((x) => x.startsWith(k)))) || s.includes('petit pot') && l.includes('petit pot'))?.[0] || 'Autre'; };
-// « 2 L lait », « 500 g de pâtes », « 3 œufs » : on sépare la quantité du produit.
+// « 2 L lait », « 500 g de pâtes », « 3 œufs » : on sépare la quantité du produit.
 export const parseItem = (s) => { const m = /^(\d+(?:[.,/]\d+)?\s*(?:kg|g|l|cl|ml|x|boîtes?|paquets?|sachets?|bouteilles?|tranches?)?)(?=\s)\s+(?:de |d’|d')?(.+)$/i.exec(s.trim()); const t = m ? m[2] : s.trim(); return { title: t && t[0].toUpperCase() + t.slice(1), qty: m?.[1], aisle: aisleOf(t) }; };

@@ -1,6 +1,6 @@
 // Famille fictive pour la démonstration (npm run demo). Aucune donnée réelle, base séparée.
 // Connexion : parent « claire » / enfant « jules », mot de passe « demo-homi-2026 ».
-import { addDays, holidays, monday, today } from '../public/js/dates.js';
+import { addDays, addMonths, holidays, monday, today } from '../public/js/dates.js';
 import { newId } from './crypto.js';
 import { scoped } from './scope.js';
 import { hashPassword } from './auth.js';
@@ -72,6 +72,12 @@ export async function seed({ store: base, school }) {
   add('pet', { title: 'Biscuit', type: 'Chat', birth: '2021-06-01', vaccine: d(18), vet: 'Clinique du Parc' });
   const trip = add('trip', { title: 'Annecy', date: d(55), end: d(61), members: [C, T, L, J], place: 'Gîte du lac' });
   ['Bottes', 'Gants', 'Carte d’identité', 'Chargeurs'].forEach((title, i) => add('pack', { trip, title, done: i === 3 })); add('step', { trip, title: 'Tour du lac en bateau', date: d(56), time: '14:30' });
+  [['Lait', '2 L', 'Frais'], ['Pain', '', 'Boulangerie'], ['Bananes', '', 'Fruits et légumes'], ['Café', '', 'Épicerie'], ['Beurre', '', 'Frais'], ['Jus d’orange', '1 L', 'Boissons']].forEach(([title, qty, aisle]) => add('usual', { title, qty, aisle }));
+  add('reward', { title: 'Choisir le film du soir', points: 15 }); add('reward', { title: 'Sortie à la patinoire', points: 60 });
+  [[J, 'Sortir les poubelles', 5, -7], [J, 'Ranger le garage', 15, -4], [L, 'Vider le lave-vaisselle', 3, -1], [L, 'Garder Jules', 20, -3]].forEach(([member, title, points, n]) => add('taskdone', { task: 'x', member, title, points, date: d(n) }));
+  const films = add('list', { title: 'Films à voir' }), gifts = add('list', { title: 'Idées de cadeaux', private: true });
+  ['Le Voyage de Chihiro', 'Paddington', 'Azur et Asmar'].forEach((title, i) => add('entry', { list: films, title, done: i === 1 })); add('entry', { list: gifts, title: 'Appareil photo instantané', note: 'Pour Lucie', private: true });
+  for (let k = 1; k < 6; k++) { const mk = addMonths(m0, -k); add('expense', { title: 'Supermarché', amount: 41000 + ((k * 7919) % 160) * 100, category: 'Alimentation', by: C, date: addDays(mk, 6) }); add('expense', { title: 'Plein d’essence', amount: 6800 + k * 310, category: 'Transport', by: T, date: addDays(mk, 12) }); }
   add('note', { title: 'Le plombier passe jeudi matin, laisser le portail ouvert.', pinned: true });
   add('pocket', { member: J, title: 'Argent de poche', amount: 1500, date: m0, way: 'in' }); add('pocket', { member: J, title: 'Bande dessinée', amount: 690, date: today(), way: 'out' });
   for (const x of todo) await store.run('INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)', ...x);

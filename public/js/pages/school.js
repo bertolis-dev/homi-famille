@@ -3,6 +3,7 @@ import { S, act, api, dec, fmt, cap, rel, isParent, openDialog, closeDialog, mc,
 import { Seg, Head, Empty, Panel, Icon, Who, useTab } from '../ui.js';
 import { HwRow } from './home.js';
 import { today, addDays, monday } from '../dates.js';
+import { Trend } from '../charts.js';
 const PROV = { ecoledirecte: 'École Directe', pronote: 'Pronote', demo: 'Démonstration' };
 const ago = (t) => { if (!t) return 'jamais mis à jour'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'à jour à l’instant' : m < 60 ? `à jour il y a ${m} min` : m < 1440 ? `à jour il y a ${Math.round(m / 60)} h` : `à jour il y a ${Math.round(m / 1440)} j`; };
 
@@ -48,6 +49,7 @@ function Grades({ d }) {
   const Row = ({ g, sub }) => html`<li><div class="grow"><b>${sub ? g.subject : g.title}</b><div class="small soft">${[sub && g.title, fmt.short(g.date), `coef. ${dec(g.coef)}`, g.classAvg != null && `classe ${dec(g.classAvg)}`, !g.counts && 'non comptée'].filter(Boolean).join(' · ')}</div>${g.comment && html`<div class="small">${g.comment}</div>`}</div><b class="num" style="font-size:1.125rem">${g.text}${g.value !== null && html`<span class="small soft">/${g.out}</span>`}</b></li>`;
   if (!grades.length && !subjects.length) return html`<section class="panel">${periods.length > 1 && html`<${Seg} label="Période" value=${p} set=${setPer} options=${periods.map((x) => [x.id, x.name])} />`}<${Empty}>Aucune note sur cette période.<//></section>`;
   return html`<div class="cols first"><div class="stack"><section class="panel"><div class="row wrap between"><div><p class="soft">Moyenne générale${ov ? '' : ' (calculée par HOMI)'}</p><p class="big num">${dec(mean)}<small>/20</small></p>${ov?.classAvg != null && html`<p class="small soft">Classe : ${dec(ov.classAvg)}</p>`}</div>${periods.length > 1 && html`<${Seg} label="Période" value=${p} set=${setPer} options=${periods.map((x) => [x.id, x.name])} />`}</div></section>
+    ${grades.filter((g) => g.value !== null && g.counts && g.coef > 0).length > 2 && html`<${Panel} icon="chart" title="Au fil des notes"><${Trend} key=${p} grades=${grades} /><//>`}
     <${Panel} title="Par matière" action=${subjects.some((x) => x.cls !== null) && html`<div class="legend"><span><i />Élève</span><span><u />Classe</span></div>`}>${subjects.map((x) => html`<div key=${x.s}><button class="subj" aria-expanded=${String(open === x.s)} onClick=${() => setOpen(open === x.s ? '' : x.s)}><span class="sn">${x.s}</span><span class="meter" title=${`Élève ${dec(x.avg)}${x.cls !== null ? `, classe ${dec(x.cls)}` : ''}`}><i style=${`width:${((x.avg || 0) / 20) * 100}%`} />${x.cls !== null && html`<u style=${`left:${(x.cls / 20) * 100}%`} />`}</span><b class="num">${dec(x.avg)}</b><span class="icon-t"><${Icon} n="down" /></span></button>${open === x.s && html`<ul class="list" style="padding:0 0 10px 14px">${x.l.map((g, i) => html`<${Row} key=${i} g=${g} />`)}${x.cls !== null && html`<li class="small soft">Moyenne de la classe : ${dec(x.cls)}</li>`}</ul>`}</div>`)}<//></div>
     <${Panel} title="Dernières notes"><ul class="list">${grades.slice(0, 12).map((g, i) => html`<${Row} key=${i} g=${g} sub />`)}</ul><//></div>`;
 }

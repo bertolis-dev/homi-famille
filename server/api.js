@@ -7,6 +7,7 @@ import { schoolService } from './school/sync.js';
 import { SchoolError } from './school/common.js';
 import { writeBackup, restoreBackup, FILE_TYPES } from './backup.js';
 import { scoped } from './scope.js';
+import { calendar } from './ics.js';
 import { iso, toDate, today } from '../public/js/dates.js';
 
 const MAX_FILE = 10 * 1024 * 1024;
@@ -181,6 +182,8 @@ export function createApi(base, { providers, online = false, many = online, poll
       const end = Date.now() + 60e3;
       return { url: `files/${id}?e=${end}&s=${store.sign(`${id}.${end}`)}` };
     }],
+    // Adresse personnelle de l'agenda, à donner au téléphone. Elle change avec le mot de passe, ce qui coupe l'ancienne.
+    ['POST', /^\/api\/calendrier$/, ({ me }) => ({ path: `calendrier/${me.id}/${calKey(me)}.ics` })],
     ['GET', /^\/api\/school$/, ({ me, store }) => school.snapshot(store, me)],
     ['POST', /^\/api\/school\/connect$/, async ({ me, store, notify }, req) => {
       parents(me); const b = await json(req); let secret, label;
@@ -226,6 +229,13 @@ export function createApi(base, { providers, online = false, many = online, poll
     } catch { return c ? JSON.parse(c.value) : []; }
   }
 
+  const calKey = (m) => base.sign(`agenda.${m.id}.${m.pass}`);
+  async function phoneCalendar(id, key) {
+    const m = await base.get('SELECT * FROM members WHERE id=?', id);
+    if (!m?.pass || !same(key, calKey(m))) throw new Refus(404, 'Cette adresse d’agenda n’est plus valable.');
+    const store = scoped(base, m.family), f = await store.get('SELECT name FROM families WHERE id=:fam');
+    return new Response(calendar(f.name, await listItems(store, m), await store.all('SELECT id, name, birth FROM members WHERE family=:fam')), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="homi.ics"' } });
+  }
   async function download(id, q) {
     const end = Number(q.get('e'));
     const f = end > Date.now() && same(q.get('s') || '', base.sign(`${id}.${end}`)) && await base.get('SELECT * FROM files WHERE id=?', id), data = f && await base.getFile(id);
@@ -243,11 +253,13 @@ export function createApi(base, { providers, online = false, many = online, poll
     let r;
     try {
       const file = req.method === 'GET' && /^\/api\/files\/([\w-]+)$/.exec(path);
+      const cal = req.method === 'GET' && /^\/api\/calendrier\/([\w-]+)\/([\w-]+)\.ics$/.exec(path);
       // En-tête propre à l'application : un autre site ne peut pas l'ajouter sans autorisation.
       if (req.method !== 'GET' && req.headers.get('x-homi') !== '1') throw new Refus(403, 'Demande refusée.');
       const key = `${req.method} ${path}`;
       let out;
       if (file) out = await download(file[1], new URL(req.url).searchParams);
+      else if (cal) out = await phoneCalendar(cal[1], cal[2]);
       else if (Object.hasOwn(open, key)) out = await open[key](req, ip);
       else {
         const me = await auth.sessionMember(base, req);
