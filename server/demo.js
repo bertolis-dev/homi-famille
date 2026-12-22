@@ -1,6 +1,6 @@
 // Famille fictive pour la démonstration (npm run demo). Aucune donnée réelle, base séparée.
 // Connexion : parent « claire » / enfant « jules », mot de passe « demo-homi-2026 ».
-import { addDays, monday, today } from '../public/js/dates.js';
+import { addDays, holidays, monday, today } from '../public/js/dates.js';
 import { newId } from './crypto.js';
 import { scoped } from './scope.js';
 import { hashPassword } from './auth.js';
@@ -21,7 +21,7 @@ export const demoProvider = (secret) => ({
     // Au second passage, une nouvelle note arrive : on voit ainsi la partie « Du nouveau ».
     if (old) grades.unshift({ ...grades[1], id: 'neuve', title: 'Évaluation de fin de chapitre', date: now, value: 16, text: '16', comment: 'Très bon travail.' });
     const lessons = [];
-    for (let d = 0; d < 12; d++) if (d % 7 < 5) {
+    for (let d = 0; d < 12; d++) if (d % 7 < 5 && !holidays(+addDays(mon, d).slice(0, 4))[addDays(mon, d)]) {
       const day = addDays(mon, d), hours = d % 7 === 2 ? [8, 9, 10, 11] : [8, 9, 10, 13, 14, 15];
       hours.forEach((h, i) => { const k = (d + i * 2 + (ext === '1' ? 0 : 3)) % 7, cancelled = d === 8 && i === 0;
         lessons.push({ id: `${day}-${h}`, subject: subj[k], start: `${day}T${String(h).padStart(2, '0')}:00`, end: `${day}T${String(h).padStart(2, '0')}:55`, room: `B${101 + k}`, teacher: TEACH[k], cancelled, changed: d === 3 && i === 2, status: cancelled ? 'Prof. absent' : d === 3 && i === 2 ? 'Salle modifiée' : '' }); });

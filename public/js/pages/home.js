@@ -6,13 +6,12 @@ import { RoutineList } from './tasks.js';
 import { Scene, phase } from '../scene.js';
 import { PartyBanner, feted } from '../fete.js';
 
-const H0 = 7, H1 = 22, SPAN = (H1 - H0) * 60;
-const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3) - H0 * 60;
+const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
 const plus1h = (t) => `${String(Math.min(23, +t.slice(0, 2) + 1)).padStart(2, '0')}:${t.slice(3)}`;
 function dayBlocks(day) {
   const evs = expandEvents([...of('event'), ...birthdays()], day, day), timed = evs.filter((e) => e.time), whole = evs.filter((e) => !e.time);
   const lanes = S.members.map((m) => {
-    const b = timed.filter((e) => e.members?.includes(m.id) || e.driver === m.id).map((e) => ({ key: e.id, item: e, title: e.members?.includes(m.id) ? e.title : `Accompagne : ${e.title}`, a: e.time, z: e.endTime || plus1h(e.time), sub: e.place }));
+    const b = timed.filter((e) => e.members?.includes(m.id) || e.driver === m.id).map((e) => ({ key: e.id, item: e, title: e.members?.includes(m.id) ? e.title : `Trajet : ${e.title}`, a: e.time, z: e.endTime || plus1h(e.time), sub: e.place }));
     for (const s of S.school.students.filter((s) => s.member === m.id)) { const d = schoolDay(s, day); if (d) b.push({ key: s.id, title: 'Cours', a: d.start, z: d.end, sub: `${d.n} cours`, school: true }); }
     return { m, blocks: b.sort((x, y) => (x.a < y.a ? -1 : 1)) };
   });
@@ -26,20 +25,24 @@ const openBlock = (b) => (b.item ? !b.item.birthday && editItem(S.items.find((i)
 function Day({ day }) {
   const { lanes, whole } = dayBlocks(day), [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
+  // La frise couvre 8 h à 20 h, et s'élargit si la journée commence plus tôt ou finit plus tard.
+  const all = lanes.flatMap((l) => l.blocks), H0 = Math.min(8, ...all.map((b) => Math.floor(mins(b.a) / 60))), H1 = Math.min(24, Math.max(20, ...all.map((b) => Math.ceil(mins(b.z) / 60)))), SPAN = (H1 - H0) * 60;
   const pos = ((now.getHours() * 60 + now.getMinutes() - H0 * 60) / SPAN) * 100;
   const free = lanes.every((l) => !l.blocks.length);
-  return html`${whole.length > 0 && html`<div class="row wrap" style="margin-bottom:12px">${whole.map((e) => html`<button key=${e.id} class="ev ${mc(e.members?.length === 1 ? e.members[0] : '')}" style="width:auto;padding:5px 10px" onClick=${() => openBlock({ item: e })}>${e.title}${e.last && !e.first ? ' (dernier jour)' : ''}</button>`)}</div>`}
-    <div class="lanes"><span /><div class="hours" aria-hidden="true">${Array.from({ length: H1 - H0 }, (_, i) => html`<span key=${i}>${H0 + i} h</span>`)}</div>
+  return html`${whole.length > 0 && html`<div class="row wrap" style="margin-bottom:12px">${whole.map((e) => html`<button key=${e.id} class="ev ${mc(e.members?.length === 1 ? e.members[0] : '')}" style="width:auto;padding:9px 13px" onClick=${() => openBlock({ item: e })}>${e.title}${e.last && !e.first ? ' (dernier jour)' : ''}${e.members?.length ? html`<small> · ${S.members.filter((m) => e.members.includes(m.id)).map((m) => m.name).join(', ')}</small>` : ''}</button>`)}</div>`}
+    <div class="lanes" style=${`--n:${H1 - H0}`}><span /><div class="hours" aria-hidden="true">${Array.from({ length: H1 - H0 }, (_, i) => html`<span key=${i}>${H0 + i} h</span>`)}</div>
       ${lanes.map(({ m, blocks }) => { const rs = rows(blocks), n = rs[0]?.of || 1; return html`<div key=${m.id} class="lane-name">${m.id !== '*' && html`<${Face} m=${m} />`}<span>${m.name}</span></div><div key=${`${m.id}b`} class="lane ${mc(m.id)}" style=${`height:${n > 1 ? n * 38 + 6 : 48}px`}>${rs.map((b) => {
-        const a = Math.max(0, Math.min(SPAN - 30, mins(b.a))), z = Math.max(a + 30, Math.min(SPAN, mins(b.z)));
-        return html`<button key=${b.key} title=${`${b.title}, ${b.a} à ${b.z}`} style=${`left:${(a / SPAN) * 100}%;width:calc(${((z - a) / SPAN) * 100}% - 2px);${n > 1 ? `top:${b.r * 38 + 4}px;height:36px;bottom:auto` : ''}`} onClick=${() => openBlock(b)}><span>${b.title}</span><span>${b.a} – ${b.z}</span></button>`; })}</div>`; })}
+        const a = Math.max(0, Math.min(SPAN - 30, mins(b.a) - H0 * 60)), z = Math.max(a + 30, Math.min(SPAN, mins(b.z) - H0 * 60));
+        // Un rendez-vous court peut déborder un peu vers la droite, tant que rien ne le suit.
+        const next = rs.find((x) => x.r === b.r && x !== b && x.a >= b.z), room = (((next ? mins(next.a) - H0 * 60 : SPAN) - a) / SPAN) * 100;
+        return html`<button key=${b.key} class=${z - a < 120 ? 'short' : ''} title=${`${b.title}, ${b.a} à ${b.z}`} style=${`left:${(a / SPAN) * 100}%;width:calc(${((z - a) / SPAN) * 100}% - 2px);min-width:min(96px,${room}% - 2px);${n > 1 ? `top:${b.r * 38 + 4}px;height:36px;bottom:auto` : ''}`} onClick=${() => openBlock(b)}><span>${b.title}</span><span>${b.a} – ${b.z}</span></button>`; })}</div>`; })}
       ${day === today() && pos > 0 && pos < 100 && html`<div class="now-wrap" aria-hidden="true"><div class="now" style=${`left:${pos}%`} /></div>`}</div>
     <ul class="list daylist">${lanes.flatMap((l) => l.blocks.map((b) => ({ ...b, m: l.m }))).sort((x, y) => (x.a < y.a ? -1 : 1)).map((b) => html`<li key=${b.m.id + b.key}><span class="num" style="width:3.1rem;font-weight:600">${b.a}</span><button class="open" onClick=${() => openBlock(b)}><b>${b.title}</b><div class="small soft">Jusqu’à ${b.z}${b.sub ? ` · ${b.sub}` : ''}</div></button>${b.m.id === '*' ? html`<span class="small soft">Tous</span>` : html`<${Who} id=${b.m.id} />`}</li>`)}</ul>
     ${free && !whole.length && html`<${Empty}>Rien de prévu. Profitez-en.<//>`}`;
 }
 export function quickAdd() {
-  const list = [['event', 'Rendez-vous', 'Dans l’agenda de la famille', { date: today() }], ['shopping', 'Article à acheter', 'Sur la liste de courses'], ['task', 'Tâche', 'À confier à quelqu’un'], ['note', 'Mot pour la famille', 'Affiché sur l’accueil'], ['expense', 'Dépense', 'Dans le budget du mois', { date: today(), by: S.me.id }], ['paper', 'Document', 'Avec son fichier et sa date d’expiration']];
-  openDialog('Ajouter', () => html`<div class="choice">${list.filter(([k]) => isParent() || ['event', 'shopping', 'note'].includes(k)).map(([k, t, d, p]) => html`<button key=${k} onClick=${() => addItem(k, p)}><b>${t}</b><span class="small soft">${d}</span></button>`)}</div>`);
+  const list = [['event', 'Rendez-vous', 'Dans l’agenda de la famille', 'agenda', { date: today() }], ['shopping', 'Article à acheter', 'Sur la liste de courses', 'cart'], ['task', 'Tâche', 'À confier à quelqu’un', 'tasks', { due: today() }], ['note', 'Mot pour la famille', 'Affiché sur l’accueil', 'note'], ['expense', 'Dépense', 'Dans le budget du mois', 'money', { date: today(), by: S.me.id }], ['paper', 'Document', 'Avec son fichier et sa date d’expiration', 'house']];
+  openDialog('Ajouter', () => html`<div class="choice">${list.filter(([k]) => isParent() || ['event', 'shopping', 'note'].includes(k)).map(([k, t, d, i, p]) => html`<button key=${k} class="with" onClick=${() => addItem(k, p)}><${Icon} n=${i} /><span><b>${t}</b><span class="small soft">${d}</span></span></button>`)}</div>`);
 }
 export function Home() {
   const [shift, setShift] = useState(0), t = today(), day = addDays(t, shift);
@@ -54,7 +57,7 @@ export function Home() {
   const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event'), day, day).length;
   const sum = [!shift && (tasks.length ? many(tasks.length, 'chose à faire', 'choses à faire')  : 'rien d’urgent'), meets > 0 && many(meets, 'rendez-vous', 'rendez-vous'), hw.length > 0 && many(hw.length, 'devoir à venir', 'devoirs à venir')].filter(Boolean).join(', ') || 'rien de prévu';
   const soon = S.members.filter((m) => m.birth).map((m) => ({ m, ...nextBirthday(m) })).filter((b) => b.days > 0 && b.days <= 30 && b.age > 0).sort((a, b) => a.days - b.days)[0];
-  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.name} fête ses ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${quickAdd} /></div></div><${Scene} members=${S.members} when=${now} party=${feted().length > 0} /></header>
+  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.id !== S.me.id ? `${soon.m.name} fête ses` : isParent() ? 'Vous fêtez vos' : 'Tu fêtes tes'} ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${quickAdd} /></div></div><${Scene} members=${S.members} when=${now} party=${feted().length > 0} /></header>
     <${PartyBanner} />
     <section class="panel" aria-label="La journée">${(hol || vac) && html`<p class="small" style="margin-bottom:10px"><span class="tag sun">${hol || vac.title}</span></p>`}<${Day} day=${day} /></section>
     <div class="cols"><div class="stack">

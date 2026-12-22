@@ -77,7 +77,7 @@ export const fmt = { long: D({ weekday: 'long', day: 'numeric', month: 'long' })
 export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
 export const rel = (d) => { const n = diffDays(today(), d); return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : n < 0 ? `en retard de ${-n} jours` : n < 7 ? fmt.wd(d) : n < 60 ? `dans ${n} jours` : fmt.full(d); };
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
-export const money = (c) => eur.format((c || 0) / 100);
+export const money = (c) => eur.format((c || 0) / 100).replace(/\u202f/g, '\u00a0').replace(/,00(?=\D)/, '');
 export const dec = (n) => (n == null ? '—' : n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
 
 // Toutes les dates limites de la maison, réunies en une seule liste.

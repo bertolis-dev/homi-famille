@@ -13,10 +13,11 @@ export const Who = ({ id, none }) => { const m = member(id); return m ? html`<sp
 export const Face = ({ m }) => html`<span class="face m${m.color}" aria-hidden="true">${m.name.slice(0, 2)}</span>`;
 export const Swatches = ({ value, set }) => html`<div class="swatches">${['Bleu', 'Orange', 'Violet', 'Vert', 'Framboise', 'Olive'].map((n, i) => html`<label key=${i} class=${`m${i}`}><input type="radio" name="color" aria-label=${n} checked=${value === i} onChange=${() => set(i)} /></label>`)}</div>`;
 export const Empty = ({ children }) => html`<p class="empty">${children}</p>`;
-export const Seg = ({ value, set, options, label }) => html`<div class="seg" role="group" aria-label=${label}>${options.map(([v, t, c]) => html`<button key=${v} type="button" class=${c ? `dot ${c}` : ''} aria-pressed=${String(v === value)} onClick=${() => set(v)}>${t}</button>`)}</div>`;
+export const Seg = ({ value, set, options, label }) => html`<div class="seg" role="group" aria-label=${label}>${options.map(([v, t, c]) => html`<button key=${v} type="button" class=${c ? `dot ${c}` : ''} aria-pressed=${String(v === value)} onClick=${(e) => { set(v); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' }); }}>${t}</button>`)}</div>`;
 export const Panel = ({ title, icon, action, children }) => html`<section class="panel"><header><h2>${icon && html`<${Icon} n=${icon} />`}${title}</h2>${action}</header>${children}</section>`;
-export const Head = ({ title, children }) => html`<div class="head"><h1>${title}</h1><div class="row wrap">${children}</div></div>`;
-export const Add = ({ onClick, children = 'Ajouter' }) => html`<button class="btn main" onClick=${onClick}><${Icon} n="plus" />${children}</button>`;
+export const Head = ({ title, step, unit, children }) => html`<div class="head"><h1>${title}</h1>${step && html`<${Step} step=${step} unit=${unit} />`}${children && html`<div class="row acts">${children}</div>`}</div>`;
+export const Step = ({ step, unit }) => html`<div class="step"><button class="icon" aria-label=${`${unit} : reculer`} onClick=${() => step(-1)}><${Icon} n="left" /></button><button class="icon" aria-label=${`${unit} : avancer`} onClick=${() => step(1)}><${Icon} n="right" /></button></div>`;
+export const Add = ({ onClick, children = 'Ajouter' }) => html`<button class="btn main" onClick=${onClick}><${Icon} n="plus" /><span>${children}</span></button>`;
 
 export function Dialog() {
   const ref = useRef(), d = S.dialog;
