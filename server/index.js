@@ -48,7 +48,7 @@ export function createApp(dir, options) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const demo = process.argv.includes('--demo'), lan = process.argv.includes('--reseau');
-  const app = createApp(process.env.HOMI_DATA || join(ROOT, demo ? 'data-demo' : 'data'), { providers: demo ? { demo: (await import('./demo.js')).demoProvider } : undefined });
+  const app = createApp(process.env.HOMI_DATA || join(ROOT, demo ? 'data-demo' : 'data'), demo ? { many: true, providers: { demo: (await import('./demo.js')).demoProvider } } : undefined);
   if (demo) await (await import('./demo.js')).seed(app);
   await app.sweep();
   const port = +process.env.PORT || (demo ? 4311 : 4310);
@@ -56,7 +56,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`HOMI est ouvert : http://localhost:${port}`);
     if (lan) for (const a of Object.values(os.networkInterfaces()).flat()) if (a.family === 'IPv4' && !a.internal) console.log(`Sur le Wi-Fi de la maison : http://${a.address}:${port}`);
   });
-  if (!demo) app.school.refresh(10 * 60e3).catch((e) => console.error('[école]', e.message));
+  if (!demo) app.school.tick().catch((e) => console.error('[école]', e.message));
   // Arrêt propre : on laisse finir une synchronisation, sinon le nouveau jeton Pronote serait perdu.
   let stopping = false;
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => {

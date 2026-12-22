@@ -4139,12 +4139,12 @@ var require_pem = __commonJS({
       var candidate = -1;
       for (var i = 0; i < rval.length; ++i, ++length) {
         if (length > 65 && candidate !== -1) {
-          var insert2 = rval[candidate];
-          if (insert2 === ",") {
+          var insert3 = rval[candidate];
+          if (insert3 === ",") {
             ++candidate;
             rval = rval.substr(0, candidate) + "\r\n " + rval.substr(candidate);
           } else {
-            rval = rval.substr(0, candidate) + "\r\n" + insert2 + rval.substr(candidate + 1);
+            rval = rval.substr(0, candidate) + "\r\n" + insert3 + rval.substr(candidate + 1);
           }
           length = i - candidate - 1;
           candidate = -1;
@@ -20667,7 +20667,7 @@ function wrap(socket, host) {
       return x3 && x3.raw || null;
     },
     write: (data2) => !closed && socket.write(data2),
-    upgrade,
+    upgrade: upgrade2,
     pause: () => socket.pause(),
     resume: () => socket.resume(),
     ref: () => socket.ref && socket.ref(),
@@ -20714,7 +20714,7 @@ function wrap(socket, host) {
     closed = true;
     x2.onclose(failure);
   }
-  function upgrade(options = {}) {
+  function upgrade2(options = {}) {
     return new Promise((resolve, reject) => {
       unlisten();
       const secure = tls.connect({
@@ -23813,7 +23813,7 @@ function Postgres(a2, b2) {
       let uncaught, result, rolled = null, after2 = null, ending2 = false;
       if (above())
         throw rolledBack();
-      const stopped = () => !!rolled || above(), over = () => ending2 || outer(), scoped = Sql(Object.assign((q2) => {
+      const stopped = () => !!rolled || above(), over = () => ending2 || outer(), scoped2 = Sql(Object.assign((q2) => {
         if (stopped())
           return q2.reject(after2 || (after2 = rolledBack()));
         if (over())
@@ -23821,11 +23821,11 @@ function Postgres(a2, b2) {
         q2.watch(null, (e) => uncaught || (uncaught = e));
         lease.send(q2);
       }, { cancel: pool.cancel }));
-      scoped.savepoint = savepoint;
-      scoped.begin = nested;
-      scoped.rollback = () => rolled || (rolled = control(lease, name ? "rollback to " + identifier(name) : "rollback").then(() => {
+      scoped2.savepoint = savepoint;
+      scoped2.begin = nested;
+      scoped2.rollback = () => rolled || (rolled = control(lease, name ? "rollback to " + identifier(name) : "rollback").then(() => {
       }));
-      scoped.prepare = (x2) => {
+      scoped2.prepare = (x2) => {
         if (inside)
           throw Errors.generic("NESTED_TRANSACTION_MODE", "A nested transaction can not be prepared, only the outermost one");
         prepare = x2.replace(/[^a-z0-9$\-_. ]/gi, "");
@@ -23833,7 +23833,7 @@ function Postgres(a2, b2) {
       name && await control(lease, "savepoint " + identifier(name));
       try {
         result = await new Promise((resolve, reject) => {
-          const x2 = fn2(scoped);
+          const x2 = fn2(scoped2);
           Promise.resolve(Array.isArray(x2) ? Promise.all(x2) : x2).then(resolve, reject);
         });
         if (uncaught && !stopped())
@@ -24267,25 +24267,37 @@ var same2 = (a2, b2) => crypto2.timingSafeEqual(Buffer2.from(sha(String(a2)), "h
 
 // server/schema.js
 init_globales();
+var F = "family TEXT NOT NULL REFERENCES @families(id) ON DELETE CASCADE";
 var TABLES = {
-  family: "id BIGINT PRIMARY KEY CHECK(id=1), name TEXT NOT NULL, zone TEXT",
-  members: "id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, color BIGINT NOT NULL, birth TEXT, login TEXT UNIQUE, pass TEXT, created TEXT",
+  families: "id TEXT PRIMARY KEY, name TEXT NOT NULL, zone TEXT, created BIGINT, seen BIGINT",
+  members: `id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, color BIGINT NOT NULL, birth TEXT, login TEXT UNIQUE, pass TEXT, created TEXT, ${F}, recovery TEXT`,
   sessions: "hash TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES @members(id) ON DELETE CASCADE, expires BIGINT NOT NULL",
-  items: "id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL, author TEXT, created BIGINT, updated BIGINT",
-  files: "id TEXT PRIMARY KEY, name TEXT, type TEXT, size BIGINT, author TEXT, at BIGINT",
-  school_accounts: "id TEXT PRIMARY KEY, provider TEXT NOT NULL, label TEXT, secret TEXT NOT NULL, status TEXT NOT NULL, message TEXT, last_sync BIGINT, retry_at BIGINT, busy_until BIGINT",
-  students: "id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES @school_accounts(id) ON DELETE CASCADE, ext TEXT NOT NULL, name TEXT, class TEXT, school TEXT, member TEXT REFERENCES @members(id) ON DELETE SET NULL, data TEXT",
-  homework_done: "student TEXT REFERENCES @students(id) ON DELETE CASCADE, hw TEXT, done BIGINT, PRIMARY KEY(student, hw)",
-  news: "id @SERIAL, student TEXT REFERENCES @students(id) ON DELETE CASCADE, type TEXT, title TEXT, body TEXT, at BIGINT",
+  items: `id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL, author TEXT, created BIGINT, updated BIGINT, ${F}`,
+  files: `id TEXT PRIMARY KEY, name TEXT, type TEXT, size BIGINT, author TEXT, at BIGINT, ${F}`,
+  school_accounts: `id TEXT PRIMARY KEY, provider TEXT NOT NULL, label TEXT, secret TEXT NOT NULL, status TEXT NOT NULL, message TEXT, last_sync BIGINT, retry_at BIGINT, busy_until BIGINT, ${F}`,
+  students: `id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES @school_accounts(id) ON DELETE CASCADE, ext TEXT NOT NULL, name TEXT, class TEXT, school TEXT, member TEXT REFERENCES @members(id) ON DELETE SET NULL, data TEXT, ${F}`,
+  homework_done: `student TEXT REFERENCES @students(id) ON DELETE CASCADE, hw TEXT, done BIGINT, ${F}, PRIMARY KEY(student, hw)`,
+  news: `id @SERIAL, student TEXT REFERENCES @students(id) ON DELETE CASCADE, type TEXT, title TEXT, body TEXT, at BIGINT, ${F}`,
   cache: "key TEXT PRIMARY KEY, value TEXT, at BIGINT",
   tries: "k TEXT PRIMARY KEY, n BIGINT, until BIGINT",
-  flows: "id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, until BIGINT NOT NULL",
-  rev: "what TEXT PRIMARY KEY, n BIGINT NOT NULL"
+  flows: `id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, until BIGINT NOT NULL, ${F}`,
+  rev: `what TEXT NOT NULL, n BIGINT NOT NULL, ${F}, PRIMARY KEY(family, what)`
 };
+var OWNED = Object.keys(TABLES).filter((t) => TABLES[t].includes(F));
 var ddl = (prefix, serial) => Object.entries(TABLES).map(([t, cols]) => `CREATE TABLE IF NOT EXISTS ${prefix}${t}(${cols.replace("@SERIAL", serial).replace(/@/g, prefix)})`);
+var indexes = (prefix) => ["members", "items", "files", "school_accounts", "students", "homework_done", "news"].map((t) => `CREATE INDEX IF NOT EXISTS ${t}_family ON ${prefix}${t}(family)`);
+var upgrade = (prefix, id, now2, notNull) => [
+  `CREATE TABLE ${prefix}families(${TABLES.families})`,
+  `INSERT INTO ${prefix}families(id,name,zone,created,seen) SELECT '${id}', name, zone, ${now2}, ${now2} FROM ${prefix}family`,
+  `DROP TABLE ${prefix}rev`,
+  `DROP TABLE ${prefix}flows`,
+  `ALTER TABLE ${prefix}members ADD COLUMN recovery TEXT`,
+  ...OWNED.filter((t) => t !== "rev" && t !== "flows").flatMap((t) => [`ALTER TABLE ${prefix}${t} ADD COLUMN family TEXT REFERENCES ${prefix}families(id) ON DELETE CASCADE`, `UPDATE ${prefix}${t} SET family='${id}'`, ...notNull ? [`ALTER TABLE ${prefix}${t} ALTER COLUMN family SET NOT NULL`] : []]),
+  `DROP TABLE ${prefix}family`
+];
 
 // server/pg.js
-var VERSION = 1;
+var VERSION = 2;
 var names = [...Object.keys(TABLES), "blobs"].join("|");
 var done2 = {};
 var translate = (sql2) => done2[sql2] ??= (() => {
@@ -24303,11 +24315,12 @@ async function openPg(driver2, key2) {
   const now2 = old[0].ok ? (await driver2.query("SELECT n FROM homi.version", []))[0]?.n : 0;
   if (Number(now2 || 0) < VERSION) await driver2.begin(async (d4) => {
     await d4.query("SELECT pg_advisory_xact_lock(476661)", []);
+    if ((await d4.query("SELECT to_regclass($1) IS NOT NULL AS ok", ["homi.family"]))[0].ok) for (const s of upgrade("homi.", newId(), Date.now(), true)) await d4.query(s, []);
     for (const s of [
       "CREATE SCHEMA IF NOT EXISTS homi",
       ...ddl("homi.", "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY"),
       "CREATE TABLE IF NOT EXISTS homi.blobs(id TEXT PRIMARY KEY REFERENCES homi.files(id) ON DELETE CASCADE, body BYTEA NOT NULL)",
-      "CREATE INDEX IF NOT EXISTS items_kind ON homi.items(kind)",
+      ...indexes("homi."),
       "CREATE TABLE IF NOT EXISTS homi.version(n BIGINT)",
       "DELETE FROM homi.version",
       `INSERT INTO homi.version VALUES(${VERSION})`,
@@ -24320,7 +24333,7 @@ async function openPg(driver2, key2) {
     ...base,
     field: (f4) => `(data::jsonb->>'${f4}')`,
     tx: (fn) => driver2.begin((d4) => fn(wrap2(d4))),
-    putFile: (id, buf, t = base) => t.run("INSERT INTO blobs VALUES(?,?)", id, crypt.seal(buf)),
+    putFile: (id, buf, t = base) => t.run("INSERT INTO blobs(id,body) VALUES(?,?)", id, crypt.seal(buf)),
     getFile: async (id) => {
       const r2 = await base.get("SELECT body FROM blobs WHERE id=?", id);
       return r2 ? crypt.open(Buffer2.from(r2.body)) : null;
@@ -24354,7 +24367,7 @@ async function checkPassword(p4, stored) {
 async function startSession(store, member2) {
   const token = crypto3.randomBytes(32).toString("base64url");
   await store.run("DELETE FROM sessions WHERE expires<?", Date.now());
-  await store.run("INSERT INTO sessions VALUES(?,?,?)", sha(token), member2, Date.now() + LIFE);
+  await store.run("INSERT INTO sessions(hash,member,expires) VALUES(?,?,?)", sha(token), member2, Date.now() + LIFE);
   return token;
 }
 var tokenOf = (req2) => req2.headers.get("x-homi-session") || /(?:^|;\s*)homi=([\w-]+)/.exec(req2.headers.get("cookie") || "")?.[1];
@@ -24367,15 +24380,20 @@ var endSession = async (store, req2) => {
   if (t) await store.run("DELETE FROM sessions WHERE hash=?", sha(t));
 };
 var cookie = (token) => `homi=${token || ""}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? LIFE / 1e3 : 0}`;
+var newRecovery = () => {
+  const A2 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: 5 }, () => Array.from({ length: 4 }, () => A2[crypto3.randomInt(A2.length)]).join("")).join("-");
+};
+var recoveryHash = (c4) => sha(`secours:${String(c4 || "").toUpperCase().replace(/[^A-Z0-9]/g, "")}`);
 var limiter = (store) => ({
-  async blocked(k2) {
+  async over(k2, max2) {
     const t = await store.get("SELECT n, until FROM tries WHERE k=?", sha(k2));
-    return !!t && t.until > Date.now() && t.n >= (k2.startsWith("ip:") ? 10 : 60);
+    return !!t && t.until > Date.now() && t.n >= max2;
   },
-  async fail(k2) {
+  async count(k2, window2 = QUARTER) {
     const now2 = Date.now();
     await store.run("DELETE FROM tries WHERE until<?", now2);
-    await store.run("INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=tries.n+1", sha(k2), now2 + QUARTER);
+    await store.run("INSERT INTO tries(k,n,until) VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=tries.n+1", sha(k2), now2 + window2);
   },
   clear: (k2) => store.run("DELETE FROM tries WHERE k=?", sha(k2))
 });
@@ -24631,16 +24649,16 @@ async function clean(store, field2, v2) {
       if (!field2.options.some((o3) => o3[0] === v2)) bad();
       return v2;
     case "member":
-      if (!await store.get("SELECT 1 FROM members WHERE id=?", String(v2))) bad();
+      if (!await store.get("SELECT 1 FROM members WHERE family=:fam AND id=?", String(v2))) bad();
       return String(v2);
     case "members":
       if (!Array.isArray(v2)) bad();
       {
-        const known = new Set((await store.all("SELECT id FROM members")).map((m2) => m2.id));
+        const known = new Set((await store.all("SELECT id FROM members WHERE family=:fam")).map((m2) => m2.id));
         return v2.filter((m2) => known.has(m2));
       }
     case "file":
-      if (!await store.get("SELECT 1 FROM files WHERE id=?", String(v2))) bad();
+      if (!await store.get("SELECT 1 FROM files WHERE family=:fam AND id=?", String(v2))) bad();
       return String(v2);
     default: {
       const s = String(v2).trim();
@@ -24670,16 +24688,16 @@ var view2 = (r2) => ({ ...JSON.parse(r2.data), id: r2.id, kind: r2.kind, author:
 var mustWrite = (me2, kind) => {
   if (!canWrite(me2, kind)) throw new Refus(403, "Seuls les parents peuvent modifier cette rubrique.");
 };
-var listItems = async (store, me2) => (await store.all("SELECT * FROM items ORDER BY created")).map(view2).filter((i) => canRead(me2, i.kind, i));
+var listItems = async (store, me2) => (await store.all("SELECT * FROM items WHERE family=:fam ORDER BY created")).map(view2).filter((i) => canRead(me2, i.kind, i));
 async function createItem(store, me2, kind, input) {
   if (!Object.hasOwn(KINDS, kind)) throw new Refus(404, "Rubrique inconnue.");
   mustWrite(me2, kind);
   const data = await validate(store, kind, input), id = newId(), now2 = Date.now();
-  await store.run("INSERT INTO items VALUES(?,?,?,?,?,?)", id, kind, JSON.stringify(data), me2.id, now2, now2);
+  await store.run("INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)", id, kind, JSON.stringify(data), me2.id, now2, now2);
   return { ...data, id, kind };
 }
 var find = async (store, id) => {
-  const r2 = await store.get("SELECT * FROM items WHERE id=?", id);
+  const r2 = await store.get("SELECT * FROM items WHERE family=:fam AND id=?", id);
   if (!r2) throw new Refus(404, "Cet élément a déjà été supprimé.");
   return r2;
 };
@@ -24687,32 +24705,32 @@ async function updateItem(store, me2, id, input) {
   const r2 = await find(store, id);
   mustWrite(me2, r2.kind);
   const data = await validate(store, r2.kind, input, JSON.parse(r2.data));
-  await store.run("UPDATE items SET data=?, updated=? WHERE id=?", JSON.stringify(data), Date.now(), id);
+  await store.run("UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?", JSON.stringify(data), Date.now(), id);
   return { ...data, id, kind: r2.kind };
 }
 async function deleteItem(store, me2, id) {
   const r2 = await find(store, id);
   mustWrite(me2, r2.kind);
   if (r2.kind === "note" && !isParent(me2) && r2.author !== me2.id) throw new Refus(403, "Ce mot a été écrit par quelqu’un d’autre.");
-  await store.run("DELETE FROM items WHERE id=?", id);
-  if (r2.kind === "trip") await store.run(`DELETE FROM items WHERE kind IN('pack','step') AND ${store.field("trip")}=?`, id);
-  if (r2.kind === "routine") await store.run(`DELETE FROM items WHERE kind='check' AND ${store.field("routine")}=?`, id);
+  await store.run("DELETE FROM items WHERE family=:fam AND id=?", id);
+  if (r2.kind === "trip") await store.run(`DELETE FROM items WHERE family=:fam AND kind IN('pack','step') AND ${store.field("trip")}=?`, id);
+  if (r2.kind === "routine") await store.run(`DELETE FROM items WHERE family=:fam AND kind='check' AND ${store.field("routine")}=?`, id);
 }
 async function toggleTask(store, me2, id) {
   const now2 = today();
   await store.tx(async (tx) => {
-    await tx.run("UPDATE items SET updated=? WHERE id=?", Date.now(), id);
+    await tx.run("UPDATE items SET updated=? WHERE family=:fam AND id=?", Date.now(), id);
     const r2 = await find(tx, id);
     if (r2.kind !== "task") throw new Refus(400, "Ce n’est pas une tâche.");
     const t = JSON.parse(r2.data);
     if (t.done) {
       delete t.done;
       delete t.doneAt;
-      const last = await tx.get(`SELECT id FROM items WHERE kind='taskdone' AND ${store.field("task")}=? ORDER BY created DESC LIMIT 1`, id);
-      if (last) await tx.run("DELETE FROM items WHERE id=?", last.id);
+      const last = await tx.get(`SELECT id FROM items WHERE family=:fam AND kind='taskdone' AND ${store.field("task")}=? ORDER BY created DESC LIMIT 1`, id);
+      if (last) await tx.run("DELETE FROM items WHERE family=:fam AND id=?", last.id);
     } else {
       const who = t.member || me2.id;
-      await tx.run("INSERT INTO items VALUES(?,?,?,?,?,?)", newId(), "taskdone", JSON.stringify({ task: id, member: who, points: t.points || 0, date: now2, title: t.title }), me2.id, Date.now(), Date.now());
+      await tx.run("INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)", newId(), "taskdone", JSON.stringify({ task: id, member: who, points: t.points || 0, date: now2, title: t.title }), me2.id, Date.now(), Date.now());
       if (t.repeat && t.repeat !== "none") {
         const base = t.due || now2;
         t.due = nextAfter(base, t.repeat, base > now2 ? base : now2);
@@ -24721,7 +24739,7 @@ async function toggleTask(store, me2, id) {
         t.doneAt = now2;
       }
     }
-    await tx.run("UPDATE items SET data=?, updated=? WHERE id=?", JSON.stringify(t), Date.now(), id);
+    await tx.run("UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?", JSON.stringify(t), Date.now(), id);
   });
 }
 
@@ -24980,7 +24998,7 @@ __export(dist_exports, {
   DocumentKind: () => O,
   DoubleAuthClientAction: () => x,
   DoubleAuthMode: () => _,
-  DoubleAuthServerAction: () => F,
+  DoubleAuthServerAction: () => F2,
   EntityKind: () => U,
   EntityState: () => G,
   GradeKind: () => B2,
@@ -29437,7 +29455,7 @@ var R2 = { UNKNOWN: 0, TEXT: 1, PDF: 2, EXCEL: 3, ARCHIVE: 4, IMAGE: 5, SOUND: 6
 var O = { URL: 0, FILE: 1, CLOUD: 2, KIOSK_LINK: 3, CONFERENCE_LINK: 4 };
 var x = { AIHMSC_PersonnalisationMotDePasse: 0, AIHMSC_ChoixStrategie: 1, AIHMSC_ChoixCodePINetSource: 2, AIHMSC_SaisieCodePINetSource: 3, AIHMSC_ReinitCodePINetSource: 4, AIHMSC_SaisieSourcePourNotifSeulement: 5 };
 var _ = { MGDA_PasEncoreChoisi: 0, MGDA_Inactive: 1, MGDA_NotificationSeulement: 2, MGDA_SaisieCodePIN: 3 };
-var F = { csch_VerifierPIN: 0, csch_VerifierMotDePassePersonnalise: 1, csch_LibellesSourceConnexionDejaConnus: 2, csch_EnregistrerChoixUtilisateur: 3, csch_AffecterModeDoubleAuthentification: 4, csch_AffecterCodePIN: 5, csch_RenommerSourceConnexionConnue: 6, csch_SupprimerSourceConnexionConnue: 7, csch_AffecterMotDePassePersonnalise: 8, csch_ModifierLogin: 9, csch_DemandeReinitialisationPIN: 10, csch_VerifierCodeReinitialisationPIN: 11 };
+var F2 = { csch_VerifierPIN: 0, csch_VerifierMotDePassePersonnalise: 1, csch_LibellesSourceConnexionDejaConnus: 2, csch_EnregistrerChoixUtilisateur: 3, csch_AffecterModeDoubleAuthentification: 4, csch_AffecterCodePIN: 5, csch_RenommerSourceConnexionConnue: 6, csch_SupprimerSourceConnexionConnue: 7, csch_AffecterMotDePassePersonnalise: 8, csch_ModifierLogin: 9, csch_DemandeReinitialisationPIN: 10, csch_VerifierCodeReinitialisationPIN: 11 };
 var U = { Aucune: 0, Classe: 1, Group: 2, Teacher: 3, Student: 4, Responsable: 5, Niveau: 6, Orientation: 7, Specialite: 8, OptionSpecialite: 9, Etablissement: 10, Period: 11, Service: 12, Absence: 13, Delay: 14, Exclusion: 15, Subject: 16, Room: 17, CoEnseignant: 18, Suivis: 19, Cours: 20, Infirmerie: 21, AbsenceRepas: 22, Pilier: 23, ElementPilier: 24, Competence: 25, _DisciplineBrevet: 26, Palier: 27, SousItem: 28, Evaluation: 29, Stage: 30, SousMatiere: 31, MaitreDeStage: 32, InspecteurPedagogique: 33, Personal: 34, EvaluationHistorique: 35, DossierProgression: 36, ContenuDeCours: 37, TravailAFaire: 38, Progression: 39, Dispense: 40, Punishment: 41, Sanction: 42, Communication: 43, AbsenceInternat: 44, Observation: 45, ObservationProfesseurEleve: 46, ConvocationVS: 47, DocumentJoint: 48, InternetCategorie: 49, DocJointEtablissement: 50, Option: 51, ProgrammationPunition: 52, ReportPunition: 53, DisciplineLivretScolaire: 54, QCM: 55, ExecutionQCM: 56, QCMEditeur: 57, PartieDeClasse: 58, DocJointEleve: 59, Devoir: 60, InternetEnumere: 61, AppreciationBulletinCompetence: 62, Entreprise: 63, DomaineProfessionnel: 64, OffreDeStage: 65, SujetDeStage: 66, DocumentCasier: 67, Message: 68, PossessionMessage: 69, RelationMessageDocJointEtablissement: 70, Engagement: 71, PrecautionaryMeasure: 72, SousCategorieObjetDossier: 73, Incident: 74, ProtagonisteIncident: 75, RelationIncidentFichierExterne: 76, RegimeEleve: 77, RepasAPreparer: 78, SessionDeStage: 79, Materiel: 80, Bourse: 81, RelationTravailAFaireEleve: 82, LieuDossier: 83, ElementProgramme: 84, ChapitreEltPgm: 85, EltPgmTravailleCDT: 86, Appreciation: 87, ExecutionDevoirKiosque: 88, PanierRessourceKiosque: 89, RessourceNumeriqueKiosque: 90, MetaMatiere: 91, EvaluationSujet: 92, EvaluationCorrige: 93, LibelleCours: 94, Site: 95, QuestionQCM: 96, RelationElevePilierDeCompetence: 97, QuestionCopieQCM: 98, Coordonnees: 99, ResponsablePostulant: 100, ExecutionQCMEleve: 101, DocJointInscription: 102, CategorieDossier: 103, MEFGEP: 104, AutreOrientation: 105, Commission: 106, ReponseEducative: 107, SuiviReponseEducative: 108, NatureDocumentEleve: 109 };
 var G = { NONE: 0, CREATION: 1, MODIFICATION: 2, DELETION: 3, CHILDREN_MODIFICATION: 4 };
 var B2 = { Error: -1, Grade: 0, Absent: 1, Exempted: 2, NotGraded: 3, Unfit: 4, Unreturned: 5, AbsentZero: 6, UnreturnedZero: 7, Congratulations: 8 };
@@ -30318,22 +30336,22 @@ var It = async (e, s, t) => {
   return Nt(e, n3).filter((e2) => s <= e2.endDate && e2.endDate <= t);
 };
 var Lt = async (e, s) => {
-  const t = ne(e), n3 = te(e), i = new ae(e, "SecurisationCompteDoubleAuth", { [t.data]: { action: F.csch_VerifierMotDePassePersonnalise, nouveauMDP: se.encrypt(s, n3.key, n3.iv) } });
+  const t = ne(e), n3 = te(e), i = new ae(e, "SecurisationCompteDoubleAuth", { [t.data]: { action: F2.csch_VerifierMotDePassePersonnalise, nouveauMDP: se.encrypt(s, n3.key, n3.iv) } });
   return (await i.send()).data[t.data].result;
 };
 var Tt = async (e, s) => {
-  const t = ne(e), n3 = te(e), i = new ae(e, "SecurisationCompteDoubleAuth", { [t.data]: { action: F.csch_VerifierPIN, codePin: se.encrypt(s, n3.key, n3.iv) } });
+  const t = ne(e), n3 = te(e), i = new ae(e, "SecurisationCompteDoubleAuth", { [t.data]: { action: F2.csch_VerifierPIN, codePin: se.encrypt(s, n3.key, n3.iv) } });
   return (await i.send()).data[t.data].result;
 };
 var kt = async (e, s, t) => {
-  const n3 = { action: F.csch_EnregistrerChoixUtilisateur }, i = te(e);
+  const n3 = { action: F2.csch_EnregistrerChoixUtilisateur }, i = te(e);
   "number" == typeof t.mode && (n3.mode = t.mode), t.password && (n3.nouveauMDP = se.encrypt(t.password, i.key, i.iv)), t.pin && (n3.codePin = se.encrypt(t.pin, i.key, i.iv)), t.deviceName && (n3.avecIdentification = true, n3.strIdentification = t.deviceName);
   const a2 = ne(e), r2 = new ae(e, "SecurisationCompteDoubleAuth", { [a2.data]: n3 }), o3 = (await r2.send()).data[a2.data].jetonConnexionAppliMobile;
   o3 && (s.context.authentication.jetonConnexionAppliMobile = o3);
 };
 var Rt = async (e, s) => {
   if (s.length > 30) throw new g(30);
-  const t = ne(e), n3 = new ae(e, "SecurisationCompteDoubleAuth", { [t.data]: { action: F.csch_LibellesSourceConnexionDejaConnus, libelle: s } });
+  const t = ne(e), n3 = new ae(e, "SecurisationCompteDoubleAuth", { [t.data]: { action: F2.csch_LibellesSourceConnexionDejaConnus, libelle: s } });
   return (await n3.send()).data[t.data].dejaConnu;
 };
 var Ot = (e, s) => ({ [e]: s, [e[0].toUpperCase() + e.substring(1)]: s });
@@ -30442,7 +30460,7 @@ var Pronote = class {
           if (["SecurityError", "SuspendedIPError", "RateLimitedError", "PageUnavailableError", "BusyPageError"].some((k2) => e instanceof dist_exports[k2]) || e instanceof TypeError) throw e;
           throw new SchoolError("QR code refusé : il expire au bout de dix minutes et le code à 4 chiffres doit être le bon. Générez-en un nouveau.", { reconnect: true });
         }
-      } else if (this.s.token) r2 = await L2.loginToken(session, { url: this.s.url, kind: this.s.kind, username: this.s.username, token: this.s.token, deviceUUID, navigatorIdentifier: this.s.navigator });
+      } else if (this.s.token) r2 = await L2.loginToken(session, { url: checkUrl(this.s.url).replace(/\/$/, ""), kind: this.s.kind, username: this.s.username, token: this.s.token, deviceUUID, navigatorIdentifier: this.s.navigator });
       else r2 = await L2.loginCredentials(session, { url: checkUrl(this.s.url), kind: this.s.kind, username: this.s.username, password: this.s.password, deviceUUID });
     } catch (e) {
       if (e instanceof f3) return this.security(session, e.handle, save);
@@ -30586,29 +30604,49 @@ function addOverview(r2, period, o3) {
   });
 }
 
+// server/scope.js
+init_globales();
+function scoped(store, family) {
+  if (typeof family !== "string" || !family) throw new Error("Famille inconnue");
+  const bind2 = (sql2, a2) => {
+    if (!sql2.includes(":fam")) throw new Error(`Requête sans famille : ${sql2.slice(0, 60)}`);
+    let i = 0;
+    const out = [];
+    const q2 = sql2.replace(/\?|:fam\b/g, (m2) => {
+      out.push(m2 === "?" ? a2[i++] : family);
+      return "?";
+    });
+    return [q2, ...out];
+  };
+  const view3 = (s) => ({ raw: s, get: (sql2, ...a2) => s.get(...bind2(sql2, a2)), all: (sql2, ...a2) => s.all(...bind2(sql2, a2)), run: (sql2, ...a2) => s.run(...bind2(sql2, a2)) });
+  const { seal, open: open2, sign, sealJson, openJson, field: field2, getFile, delFile } = store;
+  return { family, ...view3(store), seal, open: open2, sign, sealJson, openJson, field: field2, getFile, delFile, tx: (fn) => store.tx((t) => fn(view3(t))), putFile: (id, buf, t) => store.putFile(id, buf, t?.raw) };
+}
+
 // server/school/sync.js
 var EVERY = 15 * 6e4;
 var MAX_NEWS = 60;
 var LEASE = 3 * 6e4;
-function schoolService(store, notify, extra = {}, defer = () => {
+var ACTIVE = 30 * 864e5;
+function schoolService(base, notify, extra = {}, defer = () => {
 }) {
   const providers = { ecoledirecte: (s) => new EcoleDirecte(s), pronote: (s) => new Pronote(s), ...extra };
   const busy = /* @__PURE__ */ new Map();
   let closing = false;
-  const saveSecret = (id) => (s) => store.run("UPDATE school_accounts SET secret=? WHERE id=?", store.sealJson(s), id);
-  async function register(provider, client, students, label, replace) {
+  const saveSecret = (store, id) => (s) => store.run("UPDATE school_accounts SET secret=? WHERE family=:fam AND id=?", store.sealJson(s), id);
+  async function register(store, provider, client, students, label, replace) {
     const id = replace || newId(), secret = store.sealJson(client.secret());
     await store.tx(async (t) => {
-      if (replace) await t.run(`UPDATE school_accounts SET secret=?, status='ok', message=NULL, label=?, retry_at=NULL WHERE id=?`, secret, label, id);
-      else await t.run(`INSERT INTO school_accounts(id,provider,label,secret,status) VALUES(?,?,?,?,'ok')`, id, provider, label, secret);
+      if (replace) await t.run(`UPDATE school_accounts SET secret=?, status='ok', message=NULL, label=?, retry_at=NULL WHERE family=:fam AND id=?`, secret, label, id);
+      else await t.run(`INSERT INTO school_accounts(family,id,provider,label,secret,status) VALUES(:fam,?,?,?,?,'ok')`, id, provider, label, secret);
       for (const s of students) {
-        const old = await t.get("SELECT id FROM students WHERE account=? AND (ext=? OR name=?)", id, s.ext, s.name);
-        if (old) await t.run("UPDATE students SET ext=?, name=?, class=?, school=? WHERE id=?", s.ext, s.name, s.class, s.school, old.id);
+        const old = await t.get("SELECT id FROM students WHERE family=:fam AND account=? AND (ext=? OR name=?)", id, s.ext, s.name);
+        if (old) await t.run("UPDATE students SET ext=?, name=?, class=?, school=? WHERE family=:fam AND id=?", s.ext, s.name, s.class, s.school, old.id);
         else {
           const flat = (x2) => x2.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
           const words = flat(s.name).split(/[\s-]+/);
-          const hits = (await t.all("SELECT id, name FROM members")).filter((m2) => words.includes(flat(m2.name).split(/[\s-]+/)[0]));
-          await t.run("INSERT INTO students VALUES(?,?,?,?,?,?,?,NULL)", newId(), id, s.ext, s.name, s.class, s.school, hits.length === 1 ? hits[0].id : null);
+          const hits = (await t.all("SELECT id, name FROM members WHERE family=:fam")).filter((m2) => words.includes(flat(m2.name).split(/[\s-]+/)[0]));
+          await t.run("INSERT INTO students(family,id,account,ext,name,class,school,member) VALUES(:fam,?,?,?,?,?,?,?)", newId(), id, s.ext, s.name, s.class, s.school, hits.length === 1 ? hits[0].id : null);
         }
       }
     });
@@ -30616,30 +30654,30 @@ function schoolService(store, notify, extra = {}, defer = () => {
     }));
     return { account: id };
   }
-  async function guarded(owner, provider, client, label, replace, run3) {
+  async function guarded(store, owner, provider, client, label, replace, run3) {
     try {
       await run3();
     } catch (e) {
       if (!(e instanceof SchoolChallenge)) throw e;
       const id = newId();
-      await store.run("DELETE FROM flows WHERE until<?", Date.now());
-      await store.run("INSERT INTO flows VALUES(?,?,?,?)", id, owner, store.sealJson({ provider, label, replace, secret: client.secret(), state: e.state }), Date.now() + 6e5);
+      await store.run("DELETE FROM flows WHERE family=:fam AND until<?", Date.now());
+      await store.run("INSERT INTO flows(family,id,owner,data,until) VALUES(:fam,?,?,?,?)", id, owner, store.sealJson({ provider, label, replace, secret: client.secret(), state: e.state }), Date.now() + 6e5);
       return { flow: id, challenge: e.challenge };
     }
     const students = provider === "pronote" ? client.students() : client.secret().students;
-    return register(provider, client, students, label, replace);
+    return register(store, provider, client, students, label, replace);
   }
-  const connect2 = async (owner, provider, secret, label, replace) => {
+  const connect2 = async (store, owner, provider, secret, label, replace) => {
     if (!Object.hasOwn(providers, provider)) throw new SchoolError("Service scolaire inconnu.");
-    if (replace && !await store.get("SELECT 1 FROM school_accounts WHERE id=? AND provider=?", replace, provider)) throw new SchoolError("Ce compte n’existe plus.");
+    if (replace && !await store.get("SELECT 1 FROM school_accounts WHERE family=:fam AND id=? AND provider=?", replace, provider)) throw new SchoolError("Ce compte n’existe plus.");
     const client = providers[provider](secret);
-    return guarded(owner, provider, client, label, replace, () => client.connect());
+    return guarded(store, owner, provider, client, label, replace, () => client.connect());
   };
-  const answer = async (owner, flow, value2) => {
-    const [row] = await store.all("DELETE FROM flows WHERE id=? AND owner=? AND until>? RETURNING data", flow, owner, Date.now());
+  const answer = async (store, owner, flow, value2) => {
+    const [row] = await store.all("DELETE FROM flows WHERE family=:fam AND id=? AND owner=? AND until>? RETURNING data", flow, owner, Date.now());
     if (!row) throw new SchoolError("Cette étape a expiré. Recommencez la connexion.");
     const f4 = store.openJson(row.data), client = providers[f4.provider](f4.secret);
-    return guarded(owner, f4.provider, client, f4.label, f4.replace, () => client.answer(f4.state, value2));
+    return guarded(store, owner, f4.provider, client, f4.label, f4.replace, () => client.answer(f4.state, value2));
   };
   function sync2(id) {
     if (closing && !busy.has(id)) return Promise.resolve();
@@ -30647,48 +30685,55 @@ function schoolService(store, notify, extra = {}, defer = () => {
     return busy.get(id);
   }
   async function run2(id) {
-    const [acc] = await store.all("UPDATE school_accounts SET busy_until=? WHERE id=? AND COALESCE(busy_until,0)<? RETURNING *", Date.now() + LEASE, id, Date.now());
+    const [acc] = await base.all("UPDATE school_accounts SET busy_until=? WHERE id=? AND COALESCE(busy_until,0)<? RETURNING *", Date.now() + LEASE, id, Date.now());
     if (!acc) return;
-    await notify("school");
+    const store = scoped(base, acc.family);
+    await notify(acc.family, "school");
     try {
-      const client = providers[acc.provider](store.openJson(acc.secret)), save = saveSecret(id);
+      if (!Object.hasOwn(providers, acc.provider)) throw new SchoolError("Service scolaire inconnu.", { reconnect: true });
+      const client = providers[acc.provider](store.openJson(acc.secret)), save = saveSecret(store, id);
       const missing = /* @__PURE__ */ new Set();
-      for (const st2 of await store.all("SELECT * FROM students WHERE account=?", id)) {
+      for (const st2 of await store.all("SELECT * FROM students WHERE family=:fam AND account=?", id)) {
         const old = st2.data ? JSON.parse(st2.data) : null;
         const data = await client.read(st2.ext, old, save);
         data.missing?.forEach((m2) => missing.add(m2));
         await store.tx(async (t) => {
-          if (!await t.get("SELECT 1 FROM students WHERE id=?", st2.id)) return;
-          await t.run("UPDATE students SET data=? WHERE id=?", JSON.stringify(data), st2.id);
-          if (old) for (const n3 of changes(old, data)) await t.run("INSERT INTO news(student,type,title,body,at) VALUES(?,?,?,?,?)", st2.id, n3.type, n3.title, n3.body, Date.now());
-          await t.run("DELETE FROM news WHERE student=? AND id NOT IN (SELECT id FROM news WHERE student=? ORDER BY id DESC LIMIT ?)", st2.id, st2.id, MAX_NEWS);
+          if (!await t.get("SELECT 1 FROM students WHERE family=:fam AND id=?", st2.id)) return;
+          await t.run("UPDATE students SET data=? WHERE family=:fam AND id=?", JSON.stringify(data), st2.id);
+          if (old) for (const n3 of changes(old, data)) await t.run("INSERT INTO news(family,student,type,title,body,at) VALUES(:fam,?,?,?,?,?)", st2.id, n3.type, n3.title, n3.body, Date.now());
+          await t.run("DELETE FROM news WHERE family=:fam AND student=? AND id NOT IN (SELECT id FROM news WHERE student=? ORDER BY id DESC LIMIT ?)", st2.id, st2.id, MAX_NEWS);
         });
       }
       await save(client.secret());
-      await store.run(`UPDATE school_accounts SET status='ok', message=?, last_sync=?, retry_at=NULL WHERE id=?`, missing.size ? `Non disponible cette fois : ${[...missing].join(", ")}.` : null, Date.now(), id);
+      await store.run(`UPDATE school_accounts SET status='ok', message=?, last_sync=?, retry_at=NULL WHERE family=:fam AND id=?`, missing.size ? `Non disponible cette fois : ${[...missing].join(", ")}.` : null, Date.now(), id);
     } catch (e) {
       const ask = e instanceof SchoolChallenge;
       if (!ask && !(e instanceof SchoolError)) console.error("[école]", acc.provider, e.name, e.message);
       await store.run(
-        "UPDATE school_accounts SET status=?, message=?, retry_at=? WHERE id=?",
+        "UPDATE school_accounts SET status=?, message=?, retry_at=? WHERE family=:fam AND id=?",
         ask || e.reconnect ? "reconnect" : "error",
         ask ? "École Directe demande de répondre à nouveau à la question de sécurité." : e instanceof SchoolError ? e.message : "Erreur inattendue. Nouvel essai bientôt.",
-        e.wait ? Date.now() + e.wait : null,
+        Date.now() + (e.wait || 5 * 6e4),
         id
       );
     } finally {
-      await store.run("UPDATE school_accounts SET busy_until=NULL WHERE id=?", id);
-      await notify("school");
+      await store.run("UPDATE school_accounts SET busy_until=NULL WHERE family=:fam AND id=?", id);
+      await notify(acc.family, "school");
     }
   }
-  const refresh = async (age) => Promise.all((await store.all(`SELECT * FROM school_accounts WHERE status<>'reconnect'`)).filter((a2) => (a2.retry_at || 0) < Date.now() && Date.now() - (a2.last_sync || 0) >= age).map((a2) => sync2(a2.id)));
-  const tick = async () => {
-    const h2 = clock2.now().getHours();
-    if (h2 >= 6 && h2 < 23) await refresh(EVERY - 6e4);
+  const refresh = async (store, age) => Promise.all((await store.all(`SELECT * FROM school_accounts WHERE family=:fam AND status<>'reconnect'`)).filter((a2) => (a2.retry_at || 0) < Date.now() && Date.now() - (a2.last_sync || 0) >= age).map((a2) => sync2(a2.id)));
+  const tick = async (max2 = 12) => {
+    const h2 = clock2.now().getHours(), now2 = Date.now();
+    if (h2 < 6 || h2 >= 23) return;
+    const due = await base.all(`SELECT a.id FROM school_accounts a JOIN families f ON f.id=a.family WHERE a.status<>'reconnect' AND COALESCE(a.retry_at,0)<? AND COALESCE(a.last_sync,0)<=? AND COALESCE(a.busy_until,0)<? AND f.seen>? ORDER BY COALESCE(a.last_sync,0) LIMIT ?`, now2, now2 - EVERY + 6e4, now2, now2 - ACTIVE, max2);
+    const next = async () => {
+      for (let a2; a2 = due.shift(); ) await sync2(a2.id);
+    };
+    await Promise.all([next(), next(), next(), next()]);
   };
-  async function snapshot(me2) {
-    const parent = me2.role === "parent", marks = await store.all("SELECT student, hw, done FROM homework_done");
-    const students = (await store.all("SELECT * FROM students ORDER BY name")).filter((s) => parent || s.member === me2.id).map((s) => {
+  async function snapshot(store, me2) {
+    const parent = me2.role === "parent", marks = await store.all("SELECT student, hw, done FROM homework_done WHERE family=:fam");
+    const students = (await store.all("SELECT * FROM students WHERE family=:fam ORDER BY name")).filter((s) => parent || s.member === me2.id).map((s) => {
       const done3 = Object.fromEntries(marks.filter((r2) => r2.student === s.id).map((r2) => [r2.hw, !!r2.done]));
       const d4 = s.data ? JSON.parse(s.data) : null;
       d4?.homework?.forEach((h2) => {
@@ -30696,10 +30741,10 @@ function schoolService(store, notify, extra = {}, defer = () => {
       });
       return { id: s.id, account: s.account, name: s.name, class: s.class, school: s.school, member: s.member, data: d4 };
     });
-    const ids2 = new Set(students.map((s) => s.id)), accounts = await store.all("SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts");
+    const ids2 = new Set(students.map((s) => s.id)), accounts = await store.all("SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts WHERE family=:fam");
     return {
       students,
-      news: (await store.all("SELECT * FROM news ORDER BY id DESC LIMIT 200")).filter((n3) => ids2.has(n3.student)).slice(0, 40),
+      news: (await store.all("SELECT * FROM news WHERE family=:fam ORDER BY id DESC LIMIT 200")).filter((n3) => ids2.has(n3.student)).slice(0, 40),
       accounts: parent ? accounts.map(({ busy_until: b2, ...a2 }) => ({ ...a2, busy: (b2 || 0) > Date.now() })) : [],
       lastSync: accounts.reduce((m2, a2) => Math.max(m2, a2.last_sync || 0), 0) || null
     };
@@ -30734,8 +30779,13 @@ var MAGIC = Buffer2.from("HOMI2");
 var HEAD2 = MAGIC.length + 28;
 var scrypt2 = promisify2(crypto6.scrypt);
 var derive = (p4, salt) => scrypt2(p4, salt, 32, { N: 2 ** 15, maxmem: 64 * 1024 * 1024 });
-var KEPT = ["family", "members", "items", "files", "school_accounts", "students", "homework_done", "news"];
-var columns2 = (t) => TABLES[t].replace(/PRIMARY KEY\(.*/, "").split(", ").map((c4) => c4.split(" ")[0]).filter((c4) => c4 && c4 !== "busy_until" && !(t === "news" && c4 === "id"));
+var FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+var KEPT = ["families", "members", "items", "files", "school_accounts", "students", "homework_done", "news"];
+var columns2 = (t) => TABLES[t].replace(/PRIMARY KEY\(.*/, "").split(", ").map((c4) => c4.split(" ")[0]).filter((c4) => c4 && !["busy_until", "family", "recovery", "seen"].includes(c4) && !(t === "news" && c4 === "id"));
+var insert2 = (t, table, row) => {
+  const cols = columns2(table);
+  return t.run(`INSERT INTO ${table}(family,${cols.join()}) VALUES(:fam,${cols.map(() => "?").join()})`, ...cols.map((c4) => row[c4]));
+};
 var block = (head) => {
   const b2 = Buffer2.from(JSON.stringify(head)), n3 = Buffer2.alloc(4);
   n3.writeUInt32BE(b2.length);
@@ -30747,7 +30797,7 @@ async function* writeBackup(store, password2) {
   yield c4.update(block({ homi: 2 }));
   const all = await store.tx(async (t) => {
     const o3 = {};
-    for (const k2 of KEPT) o3[k2] = await t.all(`SELECT ${columns2(k2).join()} FROM ${k2}${k2 === "news" ? " ORDER BY id" : ""}`);
+    for (const k2 of KEPT) o3[k2] = await t.all(`SELECT ${columns2(k2).join()} FROM ${k2} WHERE ${k2 === "families" ? "id" : "family"}=:fam${k2 === "news" ? " ORDER BY id" : ""}`);
     return o3;
   });
   for (const a2 of all.school_accounts) a2.secret = store.openJson(a2.secret);
@@ -30763,7 +30813,8 @@ async function* writeBackup(store, password2) {
   c4.final();
   yield c4.getAuthTag();
 }
-async function restoreBackup(store, password2, stream, max2) {
+async function restoreBackup(base, password2, stream, { max: max2, room, alone: alone2 }) {
+  const store = scoped(base, newId());
   const bad = () => new Refus(400, "Sauvegarde illisible, ou mot de passe incorrect.");
   const it2 = stream[Symbol.asyncIterator](), written = [];
   let have = [], size = 0, total = 0, over = false;
@@ -30806,23 +30857,65 @@ async function restoreBackup(store, password2, stream, max2) {
   if ((await next()).homi !== 2) throw bad();
   try {
     await store.tx(async (t) => {
-      if (await t.get("SELECT 1 FROM family")) throw new Refus(403, "La famille existe déjà.");
+      if (alone2 && await t.raw.get("SELECT 1 FROM families")) throw new Refus(403, "La famille existe déjà.");
+      const ids2 = /* @__PURE__ */ new Map(), docs = /* @__PURE__ */ new Set();
+      let seen = false, space = 0;
+      const fresh = (id) => {
+        if (typeof id !== "string" || !id || ids2.has(id)) throw bad();
+        ids2.set(id, newId());
+        return ids2.get(id);
+      };
+      const swap = (v2) => typeof v2 === "string" ? ids2.get(v2) ?? v2 : Array.isArray(v2) ? v2.map(swap) : v2 && typeof v2 === "object" ? Object.fromEntries(Object.entries(v2).map(([k2, x2]) => [k2, swap(x2)])) : v2;
+      const ref = (id) => {
+        if (!ids2.has(id)) throw bad();
+        return ids2.get(id);
+      }, later = [];
       for (; ; ) {
         const b2 = await next();
         if (b2.end) break;
         if (b2.file) {
-          if (!/^[\w-]+$/.test(b2.file) || b2.size > 2e7) throw bad();
-          written.push(b2.file);
-          await store.putFile(b2.file, b2.size ? await take(b2.size) : Buffer2.alloc(0), t);
+          if (!docs.delete(b2.file) || !(b2.size >= 0 && b2.size < 2e7)) throw bad();
+          if (room && (space += b2.size) > room) throw new Refus(413, "Les documents de cette sauvegarde dépassent la place disponible.");
+          const id = ref(b2.file);
+          written.push(id);
+          await store.putFile(id, b2.size ? await take(b2.size) : Buffer2.alloc(0), t);
           continue;
         }
-        if (!KEPT.includes(b2.table)) throw bad();
+        if (b2.table === "family") b2.table = "families";
+        if (!KEPT.includes(b2.table) || !Array.isArray(b2.rows) || b2.rows.length > 5e4) throw bad();
+        if (b2.table === "families") {
+          if (seen || b2.rows.length !== 1) throw bad();
+          seen = true;
+          await t.run("INSERT INTO families(id,name,zone,created,seen) VALUES(:fam,?,?,?,?)", String(b2.rows[0].name).slice(0, 60), b2.rows[0].zone, Date.now(), Date.now());
+          continue;
+        }
+        if (!seen) throw bad();
         for (const row of b2.rows) {
+          if ("id" in row) {
+            const old = row.id;
+            row.id = fresh(old);
+            if (b2.table === "files") {
+              if (!FILE_TYPES.includes(row.type)) throw bad();
+              docs.add(old);
+            }
+          }
+          if (b2.table === "members" && row.login && await t.raw.get("SELECT 1 FROM members WHERE login=?", row.login)) throw new Refus(409, `L’identifiant « ${row.login} » est déjà utilisé sur HOMI. Cette famille y est sans doute déjà : connectez-vous.`);
+          if (b2.table === "students") {
+            row.account = ref(row.account);
+            if (row.member) row.member = ref(row.member);
+          }
+          if ("student" in row) row.student = ref(row.student);
           if (b2.table === "school_accounts") row.secret = store.sealJson(row.secret);
-          const cols = columns2(b2.table);
-          await t.run(`INSERT INTO ${b2.table}(${cols.join()}) VALUES(${cols.map(() => "?").join()})`, ...cols.map((c4) => row[c4]));
+          if (b2.table === "items" || b2.table === "files") later.push([b2.table, row]);
+          else await insert2(t, b2.table, row);
+        }
+        if (b2.table === "files") for (const [table, row] of later.splice(0).sort((x2, y2) => x2[0] < y2[0] ? -1 : 1)) {
+          row.author = ids2.get(row.author) ?? null;
+          if (table === "items") row.data = JSON.stringify(swap(JSON.parse(row.data)));
+          await insert2(t, table, row);
         }
       }
+      if (!seen || later.length || !await t.get(`SELECT 1 FROM members WHERE family=:fam AND role='parent' AND login IS NOT NULL`)) throw bad();
       while (!over) await pull();
       if (size !== 16) throw bad();
       d4.setAuthTag(Buffer2.concat(have));
@@ -30832,6 +30925,7 @@ async function restoreBackup(store, password2, stream, max2) {
         throw bad();
       }
     });
+    return store;
   } catch (e) {
     for (const id of written) await store.delFile(id);
     throw e;
@@ -30839,15 +30933,16 @@ async function restoreBackup(store, password2, stream, max2) {
 }
 
 // server/api.js
-var FILE_TYPES = { "application/pdf": 1, "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
 var MAX_FILE = 10 * 1024 * 1024;
-function createApi(store, { providers, online = false, code, poll = 4, room = 0, defer } = {}) {
-  if (online && !(code?.length >= 12)) throw new Error("HOMI_CODE (12 caractères minimum) est obligatoire en ligne : sans lui, un inconnu pourrait créer la famille avant vous.");
-  const limiter2 = limiter(store);
-  const notify = (what) => store.run("INSERT INTO rev VALUES(?,1) ON CONFLICT(what) DO UPDATE SET n=rev.n+1", what);
-  const revs = async () => Object.fromEntries((await store.all("SELECT what, n FROM rev")).map((r2) => [r2.what, r2.n]));
-  const school = schoolService(store, notify, providers, defer);
-  const members = async (me2) => (await store.all("SELECT id, name, role, color, birth, login FROM members ORDER BY created")).map((m2) => ({ ...m2, login: me2.role === "parent" || m2.id === me2.id ? m2.login : void 0, hasLogin: !!m2.login }));
+var DAY = 864e5;
+var MAX_MEMBERS = 20;
+var MAX_ITEMS = 2e4;
+function createApi(base, { providers, online = false, many = online, poll = 4, room = 0, total = 0, places = 0, defer } = {}) {
+  const limiter2 = limiter(base);
+  const notify = (family, what) => base.run("INSERT INTO rev(family,what,n) VALUES(?,?,1) ON CONFLICT(family,what) DO UPDATE SET n=rev.n+1", family, what);
+  const revs = async (store) => Object.fromEntries((await store.all("SELECT what, n FROM rev WHERE family=:fam")).map((r2) => [r2.what, r2.n]));
+  const school = schoolService(base, notify, providers, defer);
+  const members = async (store, me2) => (await store.all("SELECT id, name, role, color, birth, login FROM members WHERE family=:fam ORDER BY created")).map((m2) => ({ ...m2, login: me2.role === "parent" || m2.id === me2.id ? m2.login : void 0, hasLogin: !!m2.login }));
   async function body(req2, max2 = 1e6) {
     const chunks = [];
     let n3 = 0;
@@ -30876,84 +30971,117 @@ function createApi(store, { providers, online = false, code, poll = 4, room = 0,
     if (typeof v2 !== "string" || v2.length < 10 || v2.length > 200) throw new Refus(400, "Le mot de passe doit contenir au moins 10 caractères.");
     return v2;
   };
-  async function checkCode(ip, given) {
-    if (!code) return;
-    const k2 = `ip:${ip}`;
-    if (await limiter2.blocked(k2)) throw new Refus(429, "Trop d’essais. Réessayez dans un quart d’heure.");
-    if (!same2(String(given ?? "").trim(), code)) {
-      await limiter2.fail(k2);
-      throw new Refus(403, "Code d’installation incorrect.");
-    }
+  const birthday = (v2) => {
+    if (typeof v2 !== "string" || !/^\d{4}-\d\d-\d\d$/.test(v2) || iso(toDate(v2)) !== v2 || v2 < "1900-01-01" || v2 > today()) throw new Refus(400, "Indiquez une date de naissance valide.");
+    return v2;
+  };
+  const adult = (v2) => {
+    const b2 = birthday(v2), t = today();
+    if (`${+b2.slice(0, 4) + 18}${b2.slice(4)}` > t) throw new Refus(400, "Un adulte doit créer la famille. Il pourra ensuite ouvrir un accès aux enfants.");
+    return b2;
+  };
+  const BUSY = "Trop d’essais. Réessayez dans un quart d’heure.", TAKEN = "Cet identifiant est déjà pris.";
+  const canJoin = async () => many || !await base.get("SELECT 1 FROM families");
+  async function checkJoin(ip) {
+    if (!await canJoin()) throw new Refus(403, "La famille existe déjà. Connectez-vous.");
+    if (!many) return;
+    if (await limiter2.over(`new:${ip}`, 5)) throw new Refus(429, "Trop de familles créées depuis cette connexion. Réessayez demain.");
+    if (places && Number((await base.get("SELECT COUNT(*) AS n FROM families")).n) >= places) throw new Refus(503, "HOMI est complet pour le moment. De nouvelles places ouvriront bientôt.");
   }
-  const isSetup = async () => !!await store.get("SELECT 1 FROM family");
-  const enter = async (id) => {
-    const token = await startSession(store, id);
-    return online ? { token } : Response.json({}, { headers: { "Set-Cookie": cookie(token) } });
+  const enter = async (id, more) => {
+    const token = await startSession(base, id);
+    return online ? { token, ...more } : Response.json({ ...more }, { headers: { "Set-Cookie": cookie(token) } });
   };
   async function memberFields(b2, old) {
-    const m2 = { name: str(b2.name, "Prénom", 40), role: b2.role === "parent" ? "parent" : "enfant", color: Number.isInteger(b2.color) && b2.color >= 0 && b2.color < 6 ? b2.color : 0, birth: /^\d{4}-\d\d-\d\d$/.test(b2.birth || "") ? b2.birth : null, login: b2.login ? str(b2.login, "Identifiant", 60).toLowerCase() : null, pass: old?.pass ?? null };
+    if (!["parent", "enfant"].includes(b2.role)) throw new Refus(400, "Choisissez un rôle : parent ou enfant.");
+    const m2 = { name: str(b2.name, "Prénom", 40), role: b2.role, color: Number.isInteger(b2.color) && b2.color >= 0 && b2.color < 6 ? b2.color : 0, birth: birthday(b2.birth), login: b2.login ? str(b2.login, "Identifiant", 60).toLowerCase() : null, pass: old?.pass ?? null };
     if (b2.password) m2.pass = await hashPassword(password2(b2.password));
     if (m2.login && !m2.pass) throw new Refus(400, "Choisissez un mot de passe pour cet identifiant.");
     if (!m2.login) m2.pass = null;
-    if (m2.login && await store.get("SELECT 1 FROM members WHERE login=? AND id<>?", m2.login, old?.id || "")) throw new Refus(400, "Cet identifiant est déjà pris.");
+    if (m2.login && await base.get("SELECT 1 FROM members WHERE login=? AND id<>?", m2.login, old?.id || "")) throw new Refus(400, TAKEN);
     return m2;
   }
+  const guard = async (keys) => {
+    for (const k2 of keys) if (await limiter2.over(k2, k2.startsWith("ip:") ? 10 : 60)) throw new Refus(429, BUSY);
+  };
+  const used = async (db) => Number((await (db === base ? base.get("SELECT COALESCE(SUM(size),0) AS n FROM files") : db.get("SELECT COALESCE(SUM(size),0) AS n FROM files WHERE family=:fam"))).n);
   const open2 = {
     "GET /api/state": async (req2) => {
-      const rev = await revs(), me2 = await sessionMember(store, req2), setup = !await isSetup();
-      return { rev, poll, setup, code: !!code && setup, demo: !!providers?.demo, me: me2 && { id: me2.id, name: me2.name, role: me2.role }, family: me2 && { ...await store.get("SELECT name, zone FROM family") }, members: me2 ? await members(me2) : [] };
+      const me2 = await sessionMember(base, req2), out = { poll, many, setup: await canJoin(), demo: !!providers?.demo, rev: {}, me: null, family: null, members: [] };
+      if (!me2) return out;
+      const store = scoped(base, me2.family), f4 = await store.get("SELECT name, zone, seen FROM families WHERE id=:fam");
+      if (Date.now() - (f4.seen || 0) > DAY) await store.run("UPDATE families SET seen=? WHERE id=:fam", Date.now());
+      return { ...out, rev: await revs(store), me: { id: me2.id, name: me2.name, role: me2.role, recovery: !!me2.recovery }, family: { name: f4.name, zone: f4.zone }, members: await members(store, me2) };
     },
     "POST /api/setup": async (req2, ip) => {
       const b2 = await json2(req2);
-      if (await isSetup()) throw new Refus(403, "La famille existe déjà. Connectez-vous.");
-      await checkCode(ip, b2.code);
-      const family = str(b2.family, "Nom de la famille", 60), name = str(b2.name, "Prénom", 40), login = str(b2.login, "Identifiant", 60).toLowerCase(), pass = await hashPassword(password2(b2.password)), id = newId();
+      await checkJoin(ip);
+      const name = str(b2.family, "Nom de la famille", 60), first = str(b2.name, "Prénom", 40), birth = adult(b2.birth), login = str(b2.login, "Identifiant", 60).toLowerCase(), clear = password2(b2.password), id = newId(), recovery = newRecovery(), store = scoped(base, newId());
+      if (await base.get("SELECT 1 FROM members WHERE login=?", login)) throw new Refus(400, TAKEN);
+      if (many) await limiter2.count(`new:${ip}`, DAY);
+      const pass = await hashPassword(clear);
       await store.tx(async (t) => {
-        if (await t.get("SELECT 1 FROM family")) throw new Refus(403, "La famille existe déjà.");
-        await t.run("INSERT INTO family VALUES(1,?,NULL)", family);
-        await t.run("INSERT INTO members VALUES(?,?,?,?,?,?,?,?)", id, name, "parent", 0, null, login, pass, (/* @__PURE__ */ new Date()).toISOString());
+        if (!many && await t.raw.get("SELECT 1 FROM families")) throw new Refus(403, "La famille existe déjà.");
+        if (await t.raw.get("SELECT 1 FROM members WHERE login=?", login)) throw new Refus(400, TAKEN);
+        await t.run("INSERT INTO families(id,name,created,seen) VALUES(:fam,?,?,?)", name, Date.now(), Date.now());
+        await t.run(`INSERT INTO members(family,id,name,role,color,birth,login,pass,created,recovery) VALUES(:fam,?,?,'parent',0,?,?,?,?,?)`, id, first, birth, login, pass, (/* @__PURE__ */ new Date()).toISOString(), recoveryHash(recovery));
       });
-      return enter(id);
+      return enter(id, { recovery });
     },
     "POST /api/restore": async (req2, ip) => {
-      if (await isSetup()) throw new Refus(403, "La famille existe déjà. Connectez-vous.");
-      const dec = (h2) => {
-        try {
-          return decodeURIComponent(req2.headers.get(h2) || "");
-        } catch {
-          return "";
-        }
-      };
-      await checkCode(ip, dec("x-code"));
+      await checkJoin(ip);
       if (!req2.body) throw new Refus(400, "Choisissez un fichier de sauvegarde.");
-      await restoreBackup(store, dec("x-mot-de-passe"), req2.body, 800 * 1024 * 1024);
-      const p4 = school.refresh(0).catch(() => {
+      if (many) await limiter2.count(`new:${ip}`, DAY);
+      let pass = "";
+      try {
+        pass = decodeURIComponent(req2.headers.get("x-mot-de-passe") || "");
+      } catch {
+      }
+      const left = total ? Math.max(1, total - await used(base)) : 0;
+      const store = await restoreBackup(base, pass, req2.body, { max: room ? room + 3e7 : 8e8, room: room && left ? Math.min(room, left) : room, alone: !many });
+      const p4 = school.refresh(store, 0).catch(() => {
       });
       defer?.(p4);
       return {};
     },
+    // Mot de passe oublié : le code de secours en fixe un nouveau, puis il est remplacé.
+    "POST /api/recover": async (req2, ip) => {
+      const b2 = await json2(req2), login = str(b2.login, "Identifiant", 60).toLowerCase(), clear = password2(b2.password), keys = [`ip:${ip}`, `id:${login}`];
+      await guard(keys);
+      const m2 = await base.get("SELECT id, family, recovery FROM members WHERE login=?", login);
+      if (!same2(recoveryHash(b2.code), m2?.recovery || "-")) {
+        for (const k2 of keys) await limiter2.count(k2);
+        throw new Refus(401, "Identifiant ou code de secours incorrect.");
+      }
+      const recovery = newRecovery(), pass = await hashPassword(clear);
+      const [won] = await base.all("UPDATE members SET pass=?, recovery=? WHERE id=? AND recovery=? RETURNING id", pass, recoveryHash(recovery), m2.id, m2.recovery);
+      if (!won) throw new Refus(401, "Ce code de secours a déjà servi.");
+      await base.run("DELETE FROM sessions WHERE member=?", m2.id);
+      for (const k2 of keys) await limiter2.clear(k2);
+      return enter(m2.id, { recovery });
+    },
     "GET /api/sante": async () => {
-      await store.get("SELECT 1");
+      await base.get("SELECT 1");
       return { ok: true };
     },
     "POST /api/login": async (req2, ip) => {
       const b2 = await json2(req2), login = str(b2.login, "Identifiant", 60).toLowerCase(), keys = [`ip:${ip}`, `id:${login}`];
-      for (const k2 of keys) if (await limiter2.blocked(k2)) throw new Refus(429, "Trop d’essais. Réessayez dans un quart d’heure.");
-      const m2 = await store.get("SELECT * FROM members WHERE login=?", login);
+      await guard(keys);
+      const m2 = await base.get("SELECT id, pass FROM members WHERE login=?", login);
       if (!await checkPassword(String(b2.password || ""), m2?.pass)) {
-        for (const k2 of keys) await limiter2.fail(k2);
+        for (const k2 of keys) await limiter2.count(k2);
         throw new Refus(401, "Identifiant ou mot de passe incorrect.");
       }
       for (const k2 of keys) await limiter2.clear(k2);
       return enter(m2.id);
     },
     "POST /api/logout": async (req2) => {
-      await endSession(store, req2);
+      await endSession(base, req2);
       return online ? {} : Response.json({}, { headers: { "Set-Cookie": cookie("") } });
     },
     // Appelé toutes les quinze minutes par la base Supabase.
     "POST /api/tick": async (req2) => {
-      if (!online || !same2(req2.headers.get("x-tick") || "", store.sign("tick"))) throw new Refus(403, "Demande refusée.");
+      if (!online || !same2(req2.headers.get("x-tick") || "", base.sign("tick"))) throw new Refus(403, "Demande refusée.");
       await sweep();
       const p4 = school.tick().catch(() => {
       });
@@ -30965,109 +31093,139 @@ function createApi(store, { providers, online = false, code, poll = 4, room = 0,
   const parents = (me2) => {
     if (me2.role !== "parent") throw new Refus(403, "Cette action est réservée aux parents.");
   };
-  const findMember = async (id) => {
-    const m2 = await store.get("SELECT * FROM members WHERE id=?", id);
+  const findMember = async (store, id) => {
+    const m2 = await store.get("SELECT * FROM members WHERE family=:fam AND id=?", id);
     if (!m2) throw new Refus(404, "Membre introuvable.");
     return m2;
   };
-  const oneParentLeft = async (id) => {
-    if (!await store.get(`SELECT 1 FROM members WHERE role='parent' AND login IS NOT NULL AND id<>?`, id)) throw new Refus(400, "Il faut garder au moins un parent avec un identifiant.");
+  const oneParentLeft = async (store, id) => {
+    if (!await store.get(`SELECT 1 FROM members WHERE family=:fam AND role='parent' AND login IS NOT NULL AND id<>?`, id)) throw new Refus(400, "Il faut garder au moins un parent avec un identifiant.");
+  };
+  const confirmed = async (me2, given) => {
+    const k2 = `id:${me2.login}`;
+    if (await limiter2.over(k2, 60)) throw new Refus(429, BUSY);
+    if (!await checkPassword(String(given || ""), me2.pass)) {
+      await limiter2.count(k2);
+      throw new Refus(403, "Mot de passe incorrect.");
+    }
   };
   const routes = [
-    ["GET", /^\/api\/rev$/, () => revs()],
-    ["GET", /^\/api\/items$/, (me2) => listItems(store, me2)],
-    ["POST", /^\/api\/items\/(\w+)$/, async (me2, req2, [kind]) => {
+    ["GET", /^\/api\/rev$/, ({ store }) => revs(store)],
+    ["GET", /^\/api\/items$/, ({ me: me2, store }) => listItems(store, me2)],
+    ["POST", /^\/api\/items\/(\w+)$/, async ({ me: me2, store, notify: notify2 }, req2, [kind]) => {
+      if (Number((await store.get("SELECT COUNT(*) AS n FROM items WHERE family=:fam")).n) >= MAX_ITEMS) throw new Refus(413, "Cette famille a atteint le nombre maximal de fiches. Supprimez-en quelques-unes.");
       const r2 = await createItem(store, me2, kind, await json2(req2));
-      await notify("items");
+      await notify2("items");
       return r2;
     }],
-    ["PATCH", /^\/api\/items\/([\w-]+)$/, async (me2, req2, [id]) => {
+    ["PATCH", /^\/api\/items\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       const r2 = await updateItem(store, me2, id, await json2(req2));
-      await notify("items");
+      await notify2("items");
       return r2;
     }],
-    ["DELETE", /^\/api\/items\/([\w-]+)$/, async (me2, req2, [id]) => {
+    ["DELETE", /^\/api\/items\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       await deleteItem(store, me2, id);
-      await notify("items");
+      await notify2("items");
       return {};
     }],
-    ["POST", /^\/api\/tasks\/([\w-]+)\/toggle$/, async (me2, req2, [id]) => {
+    ["POST", /^\/api\/tasks\/([\w-]+)\/toggle$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       await toggleTask(store, me2, id);
-      await notify("items");
+      await notify2("items");
       return {};
     }],
-    ["POST", /^\/api\/shopping\/clear$/, async () => {
-      for (const i of await store.all(`SELECT id, data FROM items WHERE kind='shopping'`)) if (JSON.parse(i.data).done) await store.run("DELETE FROM items WHERE id=?", i.id);
-      await notify("items");
+    ["POST", /^\/api\/shopping\/clear$/, async ({ store, notify: notify2 }) => {
+      for (const i of await store.all(`SELECT id, data FROM items WHERE family=:fam AND kind='shopping'`)) if (JSON.parse(i.data).done) await store.run("DELETE FROM items WHERE family=:fam AND id=?", i.id);
+      await notify2("items");
       return {};
     }],
-    ["POST", /^\/api\/members$/, async (me2, req2) => {
+    ["POST", /^\/api\/members$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       parents(me2);
       const m2 = await memberFields(await json2(req2));
-      await store.run("INSERT INTO members VALUES(?,?,?,?,?,?,?,?)", newId(), m2.name, m2.role, m2.color, m2.birth, m2.login, m2.pass, (/* @__PURE__ */ new Date()).toISOString());
-      await notify("state");
+      if (Number((await store.get("SELECT COUNT(*) AS n FROM members WHERE family=:fam")).n) >= MAX_MEMBERS) throw new Refus(400, "Une famille compte 20 membres au plus.");
+      await store.run("INSERT INTO members(family,id,name,role,color,birth,login,pass,created) VALUES(:fam,?,?,?,?,?,?,?,?)", newId(), m2.name, m2.role, m2.color, m2.birth, m2.login, m2.pass, (/* @__PURE__ */ new Date()).toISOString());
+      await notify2("state");
       return {};
     }],
-    ["PATCH", /^\/api\/members\/([\w-]+)$/, async (me2, req2, [id]) => {
+    ["PATCH", /^\/api\/members\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       parents(me2);
-      const old = await findMember(id), m2 = await memberFields(await json2(req2), old);
-      if (m2.role !== "parent" || !m2.login) await oneParentLeft(id);
-      await store.run("UPDATE members SET name=?, role=?, color=?, birth=?, login=?, pass=? WHERE id=?", m2.name, m2.role, m2.color, m2.birth, m2.login, m2.pass, id);
-      if (m2.pass !== old.pass && id !== me2.id) await store.run("DELETE FROM sessions WHERE member=?", id);
-      await notify("state");
+      const old = await findMember(store, id), m2 = await memberFields(await json2(req2), old);
+      if (m2.role !== "parent" || !m2.login) await oneParentLeft(store, id);
+      await store.run("UPDATE members SET name=?, role=?, color=?, birth=?, login=?, pass=? WHERE family=:fam AND id=?", m2.name, m2.role, m2.color, m2.birth, m2.login, m2.pass, id);
+      if (m2.pass !== old.pass && id !== me2.id) await base.run("DELETE FROM sessions WHERE member=?", id);
+      await notify2("state");
       return {};
     }],
-    ["DELETE", /^\/api\/members\/([\w-]+)$/, async (me2, req2, [id]) => {
+    ["DELETE", /^\/api\/members\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       parents(me2);
-      await findMember(id);
-      await oneParentLeft(id);
+      await findMember(store, id);
+      await oneParentLeft(store, id);
       if (id === me2.id) throw new Refus(400, "Vous ne pouvez pas retirer votre propre compte.");
-      await store.run("DELETE FROM members WHERE id=?", id);
-      await notify("state");
+      await store.run("DELETE FROM members WHERE family=:fam AND id=?", id);
+      await notify2("state");
       return {};
     }],
-    ["PATCH", /^\/api\/family$/, async (me2, req2) => {
+    ["PATCH", /^\/api\/family$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       parents(me2);
       const b2 = await json2(req2);
-      await store.run("UPDATE family SET name=?, zone=?", str(b2.name, "Nom de la famille", 60), ["A", "B", "C"].includes(b2.zone) ? b2.zone : null);
-      await notify("state");
+      await store.run("UPDATE families SET name=?, zone=? WHERE id=:fam", str(b2.name, "Nom de la famille", 60), ["A", "B", "C"].includes(b2.zone) ? b2.zone : null);
+      await notify2("state");
       return {};
     }],
-    ["POST", /^\/api\/backup$/, async (me2, req2) => {
+    // Nouveau code de secours pour soi ; l'ancien cesse de fonctionner.
+    ["POST", /^\/api\/recovery$/, async ({ me: me2, store, notify: notify2 }, req2) => {
+      parents(me2);
+      const b2 = await json2(req2);
+      await confirmed(me2, b2.password);
+      const recovery = newRecovery();
+      await store.run("UPDATE members SET recovery=? WHERE family=:fam AND id=?", recoveryHash(recovery), me2.id);
+      await notify2("state");
+      return { recovery };
+    }],
+    // Suppression définitive de la famille : la base efface en cascade tout ce qui lui appartient.
+    ["POST", /^\/api\/family\/delete$/, async ({ me: me2, store }, req2) => {
+      parents(me2);
+      const b2 = await json2(req2);
+      await confirmed(me2, b2.password);
+      const files = await store.all("SELECT id FROM files WHERE family=:fam");
+      await store.run("DELETE FROM families WHERE id=:fam");
+      for (const f4 of files) await store.delFile(f4.id);
+      return online ? {} : Response.json({}, { headers: { "Set-Cookie": cookie("") } });
+    }],
+    ["POST", /^\/api\/backup$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       parents(me2);
       const b2 = await json2(req2);
       return new Response(ReadableStream.from(writeBackup(store, password2(b2.password))), { headers: { "Content-Type": "application/octet-stream" } });
     }],
-    ["GET", /^\/api\/vacances$/, () => vacances()],
-    ["POST", /^\/api\/files$/, async (me2, req2) => {
+    ["GET", /^\/api\/vacances$/, ({ store }) => vacances(store)],
+    ["POST", /^\/api\/files$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       const type = req2.headers.get("content-type");
-      if (!Object.hasOwn(FILE_TYPES, type)) throw new Refus(415, "Formats acceptés : PDF, JPEG, PNG ou WebP.");
+      if (!FILE_TYPES.includes(type)) throw new Refus(415, "Formats acceptés : PDF, JPEG, PNG ou WebP.");
       const buf = await body(req2, MAX_FILE), id = newId();
-      if (room && Number((await store.get("SELECT COALESCE(SUM(size),0) AS n FROM files")).n) + buf.length > room) throw new Refus(413, "L’espace gratuit réservé aux documents est plein. Supprimez-en ou réduisez leur taille.");
+      if (room && await used(store) + buf.length > room || total && await used(base) + buf.length > total) throw new Refus(413, "L’espace gratuit réservé aux documents est plein. Supprimez-en ou réduisez leur taille.");
       let name = "document";
       try {
         name = decodeURIComponent(req2.headers.get("x-nom") || name).replace(/[\r\n"\\/]/g, "").slice(0, 120);
       } catch {
       }
-      await store.run("INSERT INTO files VALUES(?,?,?,?,?,?)", id, name, type, buf.length, me2.id, Date.now());
+      await store.run("INSERT INTO files(family,id,name,type,size,author,at) VALUES(:fam,?,?,?,?,?,?)", id, name, type, buf.length, me2.id, Date.now());
       try {
         await store.putFile(id, buf);
       } catch (e) {
-        await store.run("DELETE FROM files WHERE id=?", id);
+        await store.run("DELETE FROM files WHERE family=:fam AND id=?", id);
         throw e;
       }
       return { id, name };
     }],
     // Le navigateur ouvre un document dans un onglet, sans pouvoir y joindre la session : adresse signée, valable une minute.
-    ["POST", /^\/api\/files\/([\w-]+)$/, async (me2, req2, [id]) => {
-      const f4 = await store.get("SELECT * FROM files WHERE id=?", id);
-      const holder = f4 ? await store.all(`SELECT kind, data FROM items WHERE ${store.field("file")}=?`, id) : [];
+    ["POST", /^\/api\/files\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
+      const f4 = await store.get("SELECT * FROM files WHERE family=:fam AND id=?", id);
+      const holder = f4 ? await store.all(`SELECT kind, data FROM items WHERE family=:fam AND ${store.field("file")}=?`, id) : [];
       if (!f4 || !(holder.some((h2) => canRead(me2, h2.kind, JSON.parse(h2.data))) || f4.author === me2.id)) throw new Refus(404, "Fichier introuvable.");
       const end = Date.now() + 6e4;
       return { url: `files/${id}?e=${end}&s=${store.sign(`${id}.${end}`)}` };
     }],
-    ["GET", /^\/api\/school$/, (me2) => school.snapshot(me2)],
-    ["POST", /^\/api\/school\/connect$/, async (me2, req2) => {
+    ["GET", /^\/api\/school$/, ({ me: me2, store }) => school.snapshot(store, me2)],
+    ["POST", /^\/api\/school\/connect$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       parents(me2);
       const b2 = await json2(req2);
       let secret, label;
@@ -31091,44 +31249,44 @@ function createApi(store, { providers, online = false, code, poll = 4, room = 0,
         secret = {};
         label = "École de démonstration";
       } else throw new Refus(400, "Service scolaire inconnu.");
-      return school.connect(me2.id, b2.provider, secret, label, b2.account || void 0);
+      return school.connect(store, me2.id, b2.provider, secret, label, b2.account || void 0);
     }],
-    ["POST", /^\/api\/school\/answer$/, async (me2, req2) => {
+    ["POST", /^\/api\/school\/answer$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       parents(me2);
       const b2 = await json2(req2);
-      return school.answer(me2.id, String(b2.flow), b2.answer);
+      return school.answer(store, me2.id, String(b2.flow), b2.answer);
     }],
-    ["POST", /^\/api\/school\/sync$/, async (me2, req2) => {
+    ["POST", /^\/api\/school\/sync$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       const b2 = await json2(req2);
-      await school.refresh(b2.force ? 6e4 : 10 * 6e4);
+      await school.refresh(store, b2.force ? 6e4 : 10 * 6e4);
       return {};
     }],
-    ["DELETE", /^\/api\/school\/accounts\/([\w-]+)$/, async (me2, req2, [id]) => {
+    ["DELETE", /^\/api\/school\/accounts\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       parents(me2);
-      await store.run("DELETE FROM school_accounts WHERE id=?", id);
-      await notify("school");
+      await store.run("DELETE FROM school_accounts WHERE family=:fam AND id=?", id);
+      await notify2("school");
       return {};
     }],
-    ["PATCH", /^\/api\/school\/students\/([\w-]+)$/, async (me2, req2, [id]) => {
+    ["PATCH", /^\/api\/school\/students\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
       parents(me2);
       const b2 = await json2(req2);
-      if (b2.member) await findMember(b2.member);
-      await store.run("UPDATE students SET member=? WHERE id=?", b2.member || null, id);
-      await notify("school");
+      if (b2.member) await findMember(store, b2.member);
+      await store.run("UPDATE students SET member=? WHERE family=:fam AND id=?", b2.member || null, id);
+      await notify2("school");
       return {};
     }],
-    ["POST", /^\/api\/school\/homework$/, async (me2, req2) => {
-      const b2 = await json2(req2), s = await store.get("SELECT * FROM students WHERE id=?", String(b2.student));
+    ["POST", /^\/api\/school\/homework$/, async ({ me: me2, store, notify: notify2 }, req2) => {
+      const b2 = await json2(req2), s = await store.get("SELECT * FROM students WHERE family=:fam AND id=?", String(b2.student));
       if (!s || me2.role !== "parent" && s.member !== me2.id) throw new Refus(404, "Devoir introuvable.");
-      await store.run("INSERT INTO homework_done VALUES(?,?,?) ON CONFLICT(student,hw) DO UPDATE SET done=excluded.done", s.id, String(b2.id).slice(0, 80), b2.done ? 1 : 0);
-      await notify("school");
+      await store.run("INSERT INTO homework_done(family,student,hw,done) VALUES(:fam,?,?,?) ON CONFLICT(student,hw) DO UPDATE SET done=excluded.done", s.id, String(b2.id).slice(0, 80), b2.done ? 1 : 0);
+      await notify2("school");
       return {};
     }]
   ];
-  async function vacances() {
-    const zone = (await store.get("SELECT zone FROM family"))?.zone;
+  async function vacances(store) {
+    const zone = (await store.get("SELECT zone FROM families WHERE id=:fam"))?.zone;
     if (!zone) return [];
-    const key2 = `vacances:${zone}`, c4 = await store.get("SELECT * FROM cache WHERE key=?", key2);
+    const key2 = `vacances:${zone}`, c4 = await base.get("SELECT * FROM cache WHERE key=?", key2);
     if (c4 && Date.now() - c4.at < 7 * 864e5) return JSON.parse(c4.value);
     try {
       const where = `zones="Zone ${zone}" and end_date>"${new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)}" and population in ("-","Élèves")`;
@@ -31136,7 +31294,7 @@ function createApi(store, { providers, online = false, code, poll = 4, room = 0,
       if (!r2.ok) throw new Error(String(r2.status));
       const day = (s, shift = 0) => new Date(new Date(s).getTime() + shift).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
       const list = (await r2.json()).results.map((x2) => ({ title: x2.description, start: day(x2.start_date), end: x2.end_date ? day(x2.end_date, -36e5) : day(x2.start_date) })).map((v2) => v2.end < v2.start ? { ...v2, end: v2.start } : v2);
-      await store.run("INSERT INTO cache VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, at=excluded.at", key2, JSON.stringify(list), Date.now());
+      await base.run("INSERT INTO cache(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, at=excluded.at", key2, JSON.stringify(list), Date.now());
       return list;
     } catch {
       return c4 ? JSON.parse(c4.value) : [];
@@ -31144,14 +31302,14 @@ function createApi(store, { providers, online = false, code, poll = 4, room = 0,
   }
   async function download(id, q2) {
     const end = Number(q2.get("e"));
-    const f4 = end > Date.now() && same2(q2.get("s") || "", store.sign(`${id}.${end}`)) && await store.get("SELECT * FROM files WHERE id=?", id), data = f4 && await store.getFile(id);
+    const f4 = end > Date.now() && same2(q2.get("s") || "", base.sign(`${id}.${end}`)) && await base.get("SELECT * FROM files WHERE id=?", id), data = f4 && await base.getFile(id);
     if (!data) throw new Refus(404, "Ce lien a expiré. Rouvrez le document depuis HOMI.");
     return new Response(data, { headers: { "Content-Type": f4.type, "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(f4.name)}` } });
   }
   async function sweep() {
-    for (const f4 of await store.all(`SELECT id FROM files WHERE COALESCE(at,0)<? AND id NOT IN (SELECT ${store.field("file")} FROM items WHERE ${store.field("file")} IS NOT NULL)`, Date.now() - 864e5)) {
-      await store.run("DELETE FROM files WHERE id=?", f4.id);
-      await store.delFile(f4.id);
+    for (const f4 of await base.all(`SELECT id FROM files WHERE COALESCE(at,0)<? AND id NOT IN (SELECT ${base.field("file")} FROM items WHERE ${base.field("file")} IS NOT NULL)`, Date.now() - 864e5)) {
+      await base.run("DELETE FROM files WHERE id=?", f4.id);
+      await base.delFile(f4.id);
     }
   }
   async function handle(req2, path, ip) {
@@ -31164,12 +31322,13 @@ function createApi(store, { providers, online = false, code, poll = 4, room = 0,
       if (file) out = await download(file[1], new URL(req2.url).searchParams);
       else if (Object.hasOwn(open2, key2)) out = await open2[key2](req2, ip);
       else {
-        const me2 = await sessionMember(store, req2);
+        const me2 = await sessionMember(base, req2);
         if (!me2) throw new Refus(401, "Votre session a expiré. Reconnectez-vous.");
+        const ctx = { me: me2, store: scoped(base, me2.family), notify: (what) => notify(me2.family, what) };
         for (const [m2, re2, fn] of routes) {
           const hit = m2 === req2.method && re2.exec(path);
           if (hit) {
-            out = await fn(me2, req2, hit.slice(1));
+            out = await fn(ctx, req2, hit.slice(1));
             break;
           }
         }
@@ -31197,7 +31356,7 @@ var sql = src_default(env("SUPABASE_DB_URL"), { prepare: false, max: 3, idle_tim
 }, types: { bigint: { to: 20, from: [20], parse: Number, serialize: String } } });
 var driver = (s) => ({ query: (q2, a2) => s.unsafe(q2, a2), begin: (fn) => s.begin((t) => fn(driver(t))) });
 async function schedule(store) {
-  const url = `${env("SUPABASE_URL")}/functions/v1/homi/tick`, job = `select net.http_post(url:='${url}', headers:='${JSON.stringify({ "Content-Type": "application/json", "X-Homi": "1", "X-Tick": store.sign("tick") })}'::jsonb, body:='{}'::jsonb, timeout_milliseconds:=5000)`;
+  const url = `${env("SUPABASE_URL")}/functions/v1/homi/tick`, job = `select net.http_post(url:='${url}', headers:='${JSON.stringify({ "Content-Type": "application/json", "X-Homi": "1", "X-Tick": store.sign("tick") })}'::jsonb, body:='{}'::jsonb, timeout_milliseconds:=60000)`;
   try {
     if ((await sql.unsafe(`SELECT to_regnamespace('cron') IS NOT NULL AND to_regnamespace('net') IS NOT NULL AS ok`))[0].ok && (await sql.unsafe(`SELECT 1 FROM cron.job WHERE jobname='homi-ecole' AND command=$1`, [job])).length) return;
     await sql.unsafe("CREATE EXTENSION IF NOT EXISTS pg_cron");
@@ -31211,14 +31370,14 @@ var ready;
 var start2 = () => ready ??= (async () => {
   if (!(env("HOMI_KEY")?.length >= 32)) throw new Error("HOMI_KEY (32 caractères minimum) est obligatoire.");
   const store = await openPg(driver(sql), env("HOMI_KEY")), defer = (p4) => globalThis.EdgeRuntime?.waitUntil(p4);
-  const api = createApi(store, { online: true, code: env("HOMI_CODE"), poll: 20, room: 100 * 1024 * 1024, defer });
+  const api = createApi(store, { online: true, poll: 20, room: 2e7, total: 3e8, places: 200, defer });
   defer(schedule(store));
   return api;
 })().catch((e) => {
   ready = void 0;
   throw e;
 });
-var CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE", "Access-Control-Allow-Headers": "content-type, x-homi, x-homi-session, x-nom, x-code, x-mot-de-passe", "Access-Control-Max-Age": "86400" };
+var CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE", "Access-Control-Allow-Headers": "content-type, x-homi, x-homi-session, x-nom, x-mot-de-passe", "Access-Control-Max-Age": "86400" };
 Deno.serve(async (req2) => {
   let r2;
   if (req2.method === "OPTIONS") r2 = new Response(null, { status: 204 });

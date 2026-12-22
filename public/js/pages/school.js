@@ -19,7 +19,7 @@ async function readQr(file) {
 const F = ({ l, ...p }) => html`<label class="f"><span>${l}</span><input ...${p} required /></label>`;
 function Connect({ start, account }) {
   const [step, setStep] = useState(start || ''), [v, setV] = useState({ as: 'parent' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(null), [qr, setQr] = useState('');
-  const on = (k) => ({ value: v[k] || '', onInput: (e) => setV({ ...v, [k]: e.target.value }) });
+  const on = (k) => ({ value: v[k] || '', onInput: (e) => { const x = e.target.value; setV((o) => ({ ...o, [k]: x })); } });
   const go = async (fn) => { setErr(''); setBusy(true); try { const r = await fn(); if (r.challenge) { setAsk(r); setV({}); } else { closeDialog(); toast('Compte relié. Les informations arrivent.'); } } catch (e) { setErr(e.message); setAsk(null); } setBusy(false); };
   const send = (b) => (e) => { e.preventDefault(); go(() => api('POST', 'school/connect', { ...b(), account })); };
   const Err = err && html`<p class="bad" role="alert">${err}</p>`, Go = (t = 'Relier le compte') => html`<div class="acts">${!start && html`<button type="button" class="btn" onClick=${() => { setStep(''); setErr(''); }}>Retour</button>`}<button class="btn main" disabled=${busy}>${busy ? 'Connexion…' : t}</button></div>`;

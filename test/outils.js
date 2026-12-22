@@ -9,12 +9,16 @@ import { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../server/index.js';
 import { createApi } from '../server/api.js';
 import { openPg } from '../server/pg.js';
-export const CODE = 'code-installation-123';
+import { scoped } from '../server/scope.js';
+export const BORN = '1985-04-12';
+export const fam = { family: 'D', name: 'Ana', birth: BORN, login: 'ana', password: 'motdepasse-long' };
+// La vue de la seule famille présente, pour agir directement sur le serveur dans un essai.
+export const only = async (app) => scoped(app.store, (await app.store.get('SELECT id FROM families')).id);
 export async function sqlite(opts) { const dir = mkdtempSync(join(tmpdir(), 'homi-')); return { app: createApp(dir, opts), raw: async (id) => readFileSync(join(dir, 'fichiers', id)) }; }
 export async function pglite(opts) {
   const db = new PGlite(), driver = (d) => ({ query: async (q, a) => (await d.query(q, a)).rows, begin: (fn) => db.transaction((t) => fn(driver(t))) });
   const store = await openPg(driver(db), 'cle-essai'); await openPg(driver(db), 'cle-essai'); // un second démarrage ne casse rien
-  const api = createApi(store, { online: true, code: CODE, room: 1000, ...opts });
+  const api = createApi(store, { online: true, room: 1000, ...opts });
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x'), get = req.method === 'GET';
     const r = await api.handle(new Request(url, { method: req.method, headers: req.headers, ...(!get && { body: Readable.toWeb(req), duplex: 'half' }) }), url.pathname, req.headers['x-ip'] || '1');

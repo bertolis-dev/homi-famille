@@ -5,21 +5,25 @@ import * as auth from './auth.js';
 import { Refus, listItems, createItem, updateItem, deleteItem, toggleTask, canRead } from './items.js';
 import { schoolService } from './school/sync.js';
 import { SchoolError } from './school/common.js';
-import { writeBackup, restoreBackup } from './backup.js';
+import { writeBackup, restoreBackup, FILE_TYPES } from './backup.js';
+import { scoped } from './scope.js';
+import { iso, toDate, today } from '../public/js/dates.js';
 
-const FILE_TYPES = { 'application/pdf': 1, 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
 const MAX_FILE = 10 * 1024 * 1024;
 
-// `code` : exigé pour créer la famille. `online` : la session voyage dans un en-tête, pas dans un cookie.
-// `poll` : secondes entre deux vérifications des écrans. `room` : octets réservés aux documents.
-export function createApi(store, { providers, online = false, code, poll = 4, room = 0, defer } = {}) {
-  if (online && !(code?.length >= 12)) throw new Error('HOMI_CODE (12 caractères minimum) est obligatoire en ligne : sans lui, un inconnu pourrait créer la famille avant vous.');
-  const limiter = auth.limiter(store);
-  // Chaque changement avance un compteur : les écrans le surveillent, puis relisent selon leurs droits.
-  const notify = (what) => store.run('INSERT INTO rev VALUES(?,1) ON CONFLICT(what) DO UPDATE SET n=rev.n+1', what);
-  const revs = async () => Object.fromEntries((await store.all('SELECT what, n FROM rev')).map((r) => [r.what, r.n]));
-  const school = schoolService(store, notify, providers, defer);
-  const members = async (me) => (await store.all('SELECT id, name, role, color, birth, login FROM members ORDER BY created')).map((m) => ({ ...m, login: me.role === 'parent' || m.id === me.id ? m.login : undefined, hasLogin: !!m.login }));
+const DAY = 864e5, MAX_MEMBERS = 20, MAX_ITEMS = 20000;
+
+// `base` voit toutes les familles : il ne sert qu'à l'entrée (session, inscription). Une fois la personne reconnue,
+// tout passe par `store`, la vue de sa seule famille (scope.js).
+// `online` : la session voyage dans un en-tête, pas dans un cookie. `many` : plusieurs familles sur cette installation.
+// `poll` : secondes entre deux vérifications des écrans. `room` : octets de documents par famille, `total` : pour toutes, `places` : nombre de familles.
+export function createApi(base, { providers, online = false, many = online, poll = 4, room = 0, total = 0, places = 0, defer } = {}) {
+  const limiter = auth.limiter(base);
+  // Chaque changement avance un compteur : les écrans de la famille le surveillent, puis relisent selon leurs droits.
+  const notify = (family, what) => base.run('INSERT INTO rev(family,what,n) VALUES(?,?,1) ON CONFLICT(family,what) DO UPDATE SET n=rev.n+1', family, what);
+  const revs = async (store) => Object.fromEntries((await store.all('SELECT what, n FROM rev WHERE family=:fam')).map((r) => [r.what, r.n]));
+  const school = schoolService(base, notify, providers, defer);
+  const members = async (store, me) => (await store.all('SELECT id, name, role, color, birth, login FROM members WHERE family=:fam ORDER BY created')).map((m) => ({ ...m, login: me.role === 'parent' || m.id === me.id ? m.login : undefined, hasLogin: !!m.login }));
 
   async function body(req, max = 1e6) {
     const chunks = []; let n = 0;
@@ -29,107 +33,149 @@ export function createApi(store, { providers, online = false, code, poll = 4, ro
   const json = async (req) => { try { const v = JSON.parse((await body(req)).toString() || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch (e) { if (e instanceof Refus) throw e; } throw new Refus(400, 'Demande illisible.'); };
   const str = (v, label, max = 80) => { const s = typeof v === 'string' ? v.trim() : ''; if (!s || s.length > max) throw new Refus(400, `« ${label} » est obligatoire.`); return s; };
   const password = (v) => { if (typeof v !== 'string' || v.length < 10 || v.length > 200) throw new Refus(400, 'Le mot de passe doit contenir au moins 10 caractères.'); return v; };
-  async function checkCode(ip, given) {
-    if (!code) return;
-    const k = `ip:${ip}`;
-    if (await limiter.blocked(k)) throw new Refus(429, 'Trop d’essais. Réessayez dans un quart d’heure.');
-    if (!same(String(given ?? '').trim(), code)) { await limiter.fail(k); throw new Refus(403, 'Code d’installation incorrect.'); }
+  // La date de naissance donne l'âge et l'anniversaire.
+  const birthday = (v) => { if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v) || iso(toDate(v)) !== v || v < '1900-01-01' || v > today()) throw new Refus(400, 'Indiquez une date de naissance valide.'); return v; };
+  const adult = (v) => { const b = birthday(v), t = today(); if (`${+b.slice(0, 4) + 18}${b.slice(4)}` > t) throw new Refus(400, 'Un adulte doit créer la famille. Il pourra ensuite ouvrir un accès aux enfants.'); return b; };
+  const BUSY = 'Trop d’essais. Réessayez dans un quart d’heure.', TAKEN = 'Cet identifiant est déjà pris.';
+  const canJoin = async () => many || !(await base.get('SELECT 1 FROM families'));
+  // Inscription ouverte à tous : quelques familles par jour et par adresse, et un nombre total adapté à l'hébergement.
+  async function checkJoin(ip) {
+    if (!(await canJoin())) throw new Refus(403, 'La famille existe déjà. Connectez-vous.');
+    if (!many) return;
+    if (await limiter.over(`new:${ip}`, 5)) throw new Refus(429, 'Trop de familles créées depuis cette connexion. Réessayez demain.');
+    if (places && Number((await base.get('SELECT COUNT(*) AS n FROM families')).n) >= places) throw new Refus(503, 'HOMI est complet pour le moment. De nouvelles places ouvriront bientôt.');
   }
-  const isSetup = async () => !!(await store.get('SELECT 1 FROM family'));
-  const enter = async (id) => { const token = await auth.startSession(store, id); return online ? { token } : Response.json({}, { headers: { 'Set-Cookie': auth.cookie(token) } }); };
+  const enter = async (id, more) => { const token = await auth.startSession(base, id); return online ? { token, ...more } : Response.json({ ...more }, { headers: { 'Set-Cookie': auth.cookie(token) } }); };
 
   async function memberFields(b, old) {
-    const m = { name: str(b.name, 'Prénom', 40), role: b.role === 'parent' ? 'parent' : 'enfant', color: Number.isInteger(b.color) && b.color >= 0 && b.color < 6 ? b.color : 0, birth: /^\d{4}-\d\d-\d\d$/.test(b.birth || '') ? b.birth : null, login: b.login ? str(b.login, 'Identifiant', 60).toLowerCase() : null, pass: old?.pass ?? null };
+    if (!['parent', 'enfant'].includes(b.role)) throw new Refus(400, 'Choisissez un rôle : parent ou enfant.');
+    const m = { name: str(b.name, 'Prénom', 40), role: b.role, color: Number.isInteger(b.color) && b.color >= 0 && b.color < 6 ? b.color : 0, birth: birthday(b.birth), login: b.login ? str(b.login, 'Identifiant', 60).toLowerCase() : null, pass: old?.pass ?? null };
     if (b.password) m.pass = await auth.hashPassword(password(b.password));
     if (m.login && !m.pass) throw new Refus(400, 'Choisissez un mot de passe pour cet identifiant.');
     if (!m.login) m.pass = null;
-    if (m.login && await store.get('SELECT 1 FROM members WHERE login=? AND id<>?', m.login, old?.id || '')) throw new Refus(400, 'Cet identifiant est déjà pris.');
+    if (m.login && await base.get('SELECT 1 FROM members WHERE login=? AND id<>?', m.login, old?.id || '')) throw new Refus(400, TAKEN);
     return m;
   }
 
+  const guard = async (keys) => { for (const k of keys) if (await limiter.over(k, k.startsWith('ip:') ? 10 : 60)) throw new Refus(429, BUSY); };
+  const used = async (db) => Number((await (db === base ? base.get('SELECT COALESCE(SUM(size),0) AS n FROM files') : db.get('SELECT COALESCE(SUM(size),0) AS n FROM files WHERE family=:fam'))).n);
   const open = {
     'GET /api/state': async (req) => {
-      const rev = await revs(), me = await auth.sessionMember(store, req), setup = !(await isSetup());
-      return { rev, poll, setup, code: !!code && setup, demo: !!providers?.demo, me: me && { id: me.id, name: me.name, role: me.role }, family: me && { ...await store.get('SELECT name, zone FROM family') }, members: me ? await members(me) : [] };
+      const me = await auth.sessionMember(base, req), out = { poll, many, setup: await canJoin(), demo: !!providers?.demo, rev: {}, me: null, family: null, members: [] };
+      if (!me) return out;
+      const store = scoped(base, me.family), f = await store.get('SELECT name, zone, seen FROM families WHERE id=:fam');
+      if (Date.now() - (f.seen || 0) > DAY) await store.run('UPDATE families SET seen=? WHERE id=:fam', Date.now());
+      return { ...out, rev: await revs(store), me: { id: me.id, name: me.name, role: me.role, recovery: !!me.recovery }, family: { name: f.name, zone: f.zone }, members: await members(store, me) };
     },
     'POST /api/setup': async (req, ip) => {
       const b = await json(req);
-      if (await isSetup()) throw new Refus(403, 'La famille existe déjà. Connectez-vous.');
-      await checkCode(ip, b.code);
-      const family = str(b.family, 'Nom de la famille', 60), name = str(b.name, 'Prénom', 40), login = str(b.login, 'Identifiant', 60).toLowerCase(), pass = await auth.hashPassword(password(b.password)), id = newId();
+      await checkJoin(ip);
+      const name = str(b.family, 'Nom de la famille', 60), first = str(b.name, 'Prénom', 40), birth = adult(b.birth), login = str(b.login, 'Identifiant', 60).toLowerCase(), clear = password(b.password), id = newId(), recovery = auth.newRecovery(), store = scoped(base, newId());
+      if (await base.get('SELECT 1 FROM members WHERE login=?', login)) throw new Refus(400, TAKEN);
+      if (many) await limiter.count(`new:${ip}`, DAY);
+      const pass = await auth.hashPassword(clear);
       await store.tx(async (t) => {
-        if (await t.get('SELECT 1 FROM family')) throw new Refus(403, 'La famille existe déjà.');
-        await t.run('INSERT INTO family VALUES(1,?,NULL)', family);
-        await t.run('INSERT INTO members VALUES(?,?,?,?,?,?,?,?)', id, name, 'parent', 0, null, login, pass, new Date().toISOString());
+        if (!many && await t.raw.get('SELECT 1 FROM families')) throw new Refus(403, 'La famille existe déjà.');
+        if (await t.raw.get('SELECT 1 FROM members WHERE login=?', login)) throw new Refus(400, TAKEN);
+        await t.run('INSERT INTO families(id,name,created,seen) VALUES(:fam,?,?,?)', name, Date.now(), Date.now());
+        await t.run(`INSERT INTO members(family,id,name,role,color,birth,login,pass,created,recovery) VALUES(:fam,?,?,'parent',0,?,?,?,?,?)`, id, first, birth, login, pass, new Date().toISOString(), auth.recoveryHash(recovery));
       });
-      return enter(id);
+      return enter(id, { recovery });
     },
     'POST /api/restore': async (req, ip) => {
-      if (await isSetup()) throw new Refus(403, 'La famille existe déjà. Connectez-vous.');
-      const dec = (h) => { try { return decodeURIComponent(req.headers.get(h) || ''); } catch { return ''; } };
-      await checkCode(ip, dec('x-code'));
+      await checkJoin(ip);
       if (!req.body) throw new Refus(400, 'Choisissez un fichier de sauvegarde.');
-      await restoreBackup(store, dec('x-mot-de-passe'), req.body, 800 * 1024 * 1024);
-      const p = school.refresh(0).catch(() => {}); defer?.(p);
+      if (many) await limiter.count(`new:${ip}`, DAY);
+      let pass = ''; try { pass = decodeURIComponent(req.headers.get('x-mot-de-passe') || ''); } catch {}
+      const left = total ? Math.max(1, total - await used(base)) : 0;
+      const store = await restoreBackup(base, pass, req.body, { max: room ? room + 30e6 : 800e6, room: room && left ? Math.min(room, left) : room, alone: !many });
+      const p = school.refresh(store, 0).catch(() => {}); defer?.(p);
       return {};
     },
-    'GET /api/sante': async () => { await store.get('SELECT 1'); return { ok: true }; },
+    // Mot de passe oublié : le code de secours en fixe un nouveau, puis il est remplacé.
+    'POST /api/recover': async (req, ip) => {
+      const b = await json(req), login = str(b.login, 'Identifiant', 60).toLowerCase(), clear = password(b.password), keys = [`ip:${ip}`, `id:${login}`];
+      await guard(keys);
+      const m = await base.get('SELECT id, family, recovery FROM members WHERE login=?', login);
+      if (!same(auth.recoveryHash(b.code), m?.recovery || '-')) { for (const k of keys) await limiter.count(k); throw new Refus(401, 'Identifiant ou code de secours incorrect.'); }
+      const recovery = auth.newRecovery(), pass = await auth.hashPassword(clear);
+      const [won] = await base.all('UPDATE members SET pass=?, recovery=? WHERE id=? AND recovery=? RETURNING id', pass, auth.recoveryHash(recovery), m.id, m.recovery);
+      if (!won) throw new Refus(401, 'Ce code de secours a déjà servi.');
+      await base.run('DELETE FROM sessions WHERE member=?', m.id);
+      for (const k of keys) await limiter.clear(k);
+      return enter(m.id, { recovery });
+    },
+    'GET /api/sante': async () => { await base.get('SELECT 1'); return { ok: true }; },
     'POST /api/login': async (req, ip) => {
       const b = await json(req), login = str(b.login, 'Identifiant', 60).toLowerCase(), keys = [`ip:${ip}`, `id:${login}`];
-      for (const k of keys) if (await limiter.blocked(k)) throw new Refus(429, 'Trop d’essais. Réessayez dans un quart d’heure.');
-      const m = await store.get('SELECT * FROM members WHERE login=?', login);
-      if (!(await auth.checkPassword(String(b.password || ''), m?.pass))) { for (const k of keys) await limiter.fail(k); throw new Refus(401, 'Identifiant ou mot de passe incorrect.'); }
+      await guard(keys);
+      const m = await base.get('SELECT id, pass FROM members WHERE login=?', login);
+      if (!(await auth.checkPassword(String(b.password || ''), m?.pass))) { for (const k of keys) await limiter.count(k); throw new Refus(401, 'Identifiant ou mot de passe incorrect.'); }
       for (const k of keys) await limiter.clear(k);
       return enter(m.id);
     },
-    'POST /api/logout': async (req) => { await auth.endSession(store, req); return online ? {} : Response.json({}, { headers: { 'Set-Cookie': auth.cookie('') } }); },
+    'POST /api/logout': async (req) => { await auth.endSession(base, req); return online ? {} : Response.json({}, { headers: { 'Set-Cookie': auth.cookie('') } }); },
     // Appelé toutes les quinze minutes par la base Supabase.
-    'POST /api/tick': async (req) => { if (!online || !same(req.headers.get('x-tick') || '', store.sign('tick'))) throw new Refus(403, 'Demande refusée.'); await sweep(); const p = school.tick().catch(() => {}); if (defer) defer(p); else await p; return {}; },
+    'POST /api/tick': async (req) => { if (!online || !same(req.headers.get('x-tick') || '', base.sign('tick'))) throw new Refus(403, 'Demande refusée.'); await sweep(); const p = school.tick().catch(() => {}); if (defer) defer(p); else await p; return {}; },
   };
   const parents = (me) => { if (me.role !== 'parent') throw new Refus(403, 'Cette action est réservée aux parents.'); };
-  const findMember = async (id) => { const m = await store.get('SELECT * FROM members WHERE id=?', id); if (!m) throw new Refus(404, 'Membre introuvable.'); return m; };
-  const oneParentLeft = async (id) => { if (!(await store.get(`SELECT 1 FROM members WHERE role='parent' AND login IS NOT NULL AND id<>?`, id))) throw new Refus(400, 'Il faut garder au moins un parent avec un identifiant.'); };
+  const findMember = async (store, id) => { const m = await store.get('SELECT * FROM members WHERE family=:fam AND id=?', id); if (!m) throw new Refus(404, 'Membre introuvable.'); return m; };
+  const oneParentLeft = async (store, id) => { if (!(await store.get(`SELECT 1 FROM members WHERE family=:fam AND role='parent' AND login IS NOT NULL AND id<>?`, id))) throw new Refus(400, 'Il faut garder au moins un parent avec un identifiant.'); };
 
+  // Opérations graves : on redemande le mot de passe, au cas où l'appareil serait resté ouvert.
+  const confirmed = async (me, given) => { const k = `id:${me.login}`; if (await limiter.over(k, 60)) throw new Refus(429, BUSY); if (!(await auth.checkPassword(String(given || ''), me.pass))) { await limiter.count(k); throw new Refus(403, 'Mot de passe incorrect.'); } };
+
+  // Chaque route reçoit la personne, la vue de sa famille et de quoi prévenir les autres écrans.
   const routes = [
-    ['GET', /^\/api\/rev$/, () => revs()],
-    ['GET', /^\/api\/items$/, (me) => listItems(store, me)],
-    ['POST', /^\/api\/items\/(\w+)$/, async (me, req, [kind]) => { const r = await createItem(store, me, kind, await json(req)); await notify('items'); return r; }],
-    ['PATCH', /^\/api\/items\/([\w-]+)$/, async (me, req, [id]) => { const r = await updateItem(store, me, id, await json(req)); await notify('items'); return r; }],
-    ['DELETE', /^\/api\/items\/([\w-]+)$/, async (me, req, [id]) => { await deleteItem(store, me, id); await notify('items'); return {}; }],
-    ['POST', /^\/api\/tasks\/([\w-]+)\/toggle$/, async (me, req, [id]) => { await toggleTask(store, me, id); await notify('items'); return {}; }],
-    ['POST', /^\/api\/shopping\/clear$/, async () => { for (const i of await store.all(`SELECT id, data FROM items WHERE kind='shopping'`)) if (JSON.parse(i.data).done) await store.run('DELETE FROM items WHERE id=?', i.id); await notify('items'); return {}; }],
-    ['POST', /^\/api\/members$/, async (me, req) => { parents(me); const m = await memberFields(await json(req)); await store.run('INSERT INTO members VALUES(?,?,?,?,?,?,?,?)', newId(), m.name, m.role, m.color, m.birth, m.login, m.pass, new Date().toISOString()); await notify('state'); return {}; }],
-    ['PATCH', /^\/api\/members\/([\w-]+)$/, async (me, req, [id]) => {
-      parents(me); const old = await findMember(id), m = await memberFields(await json(req), old);
-      if (m.role !== 'parent' || !m.login) await oneParentLeft(id);
-      await store.run('UPDATE members SET name=?, role=?, color=?, birth=?, login=?, pass=? WHERE id=?', m.name, m.role, m.color, m.birth, m.login, m.pass, id);
-      if (m.pass !== old.pass && id !== me.id) await store.run('DELETE FROM sessions WHERE member=?', id);
+    ['GET', /^\/api\/rev$/, ({ store }) => revs(store)],
+    ['GET', /^\/api\/items$/, ({ me, store }) => listItems(store, me)],
+    ['POST', /^\/api\/items\/(\w+)$/, async ({ me, store, notify }, req, [kind]) => { if (Number((await store.get('SELECT COUNT(*) AS n FROM items WHERE family=:fam')).n) >= MAX_ITEMS) throw new Refus(413, 'Cette famille a atteint le nombre maximal de fiches. Supprimez-en quelques-unes.'); const r = await createItem(store, me, kind, await json(req)); await notify('items'); return r; }],
+    ['PATCH', /^\/api\/items\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { const r = await updateItem(store, me, id, await json(req)); await notify('items'); return r; }],
+    ['DELETE', /^\/api\/items\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { await deleteItem(store, me, id); await notify('items'); return {}; }],
+    ['POST', /^\/api\/tasks\/([\w-]+)\/toggle$/, async ({ me, store, notify }, req, [id]) => { await toggleTask(store, me, id); await notify('items'); return {}; }],
+    ['POST', /^\/api\/shopping\/clear$/, async ({ store, notify }) => { for (const i of await store.all(`SELECT id, data FROM items WHERE family=:fam AND kind='shopping'`)) if (JSON.parse(i.data).done) await store.run('DELETE FROM items WHERE family=:fam AND id=?', i.id); await notify('items'); return {}; }],
+    ['POST', /^\/api\/members$/, async ({ me, store, notify }, req) => { parents(me); const m = await memberFields(await json(req)); if (Number((await store.get('SELECT COUNT(*) AS n FROM members WHERE family=:fam')).n) >= MAX_MEMBERS) throw new Refus(400, 'Une famille compte 20 membres au plus.'); await store.run('INSERT INTO members(family,id,name,role,color,birth,login,pass,created) VALUES(:fam,?,?,?,?,?,?,?,?)', newId(), m.name, m.role, m.color, m.birth, m.login, m.pass, new Date().toISOString()); await notify('state'); return {}; }],
+    ['PATCH', /^\/api\/members\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => {
+      parents(me); const old = await findMember(store, id), m = await memberFields(await json(req), old);
+      if (m.role !== 'parent' || !m.login) await oneParentLeft(store, id);
+      await store.run('UPDATE members SET name=?, role=?, color=?, birth=?, login=?, pass=? WHERE family=:fam AND id=?', m.name, m.role, m.color, m.birth, m.login, m.pass, id);
+      if (m.pass !== old.pass && id !== me.id) await base.run('DELETE FROM sessions WHERE member=?', id);
       await notify('state'); return {};
     }],
-    ['DELETE', /^\/api\/members\/([\w-]+)$/, async (me, req, [id]) => { parents(me); await findMember(id); await oneParentLeft(id); if (id === me.id) throw new Refus(400, 'Vous ne pouvez pas retirer votre propre compte.'); await store.run('DELETE FROM members WHERE id=?', id); await notify('state'); return {}; }],
-    ['PATCH', /^\/api\/family$/, async (me, req) => { parents(me); const b = await json(req); await store.run('UPDATE family SET name=?, zone=?', str(b.name, 'Nom de la famille', 60), ['A', 'B', 'C'].includes(b.zone) ? b.zone : null); await notify('state'); return {}; }],
-    ['POST', /^\/api\/backup$/, async (me, req) => { parents(me); const b = await json(req); return new Response(ReadableStream.from(writeBackup(store, password(b.password))), { headers: { 'Content-Type': 'application/octet-stream' } }); }],
-    ['GET', /^\/api\/vacances$/, () => vacances()],
-    ['POST', /^\/api\/files$/, async (me, req) => {
+    ['DELETE', /^\/api\/members\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); await findMember(store, id); await oneParentLeft(store, id); if (id === me.id) throw new Refus(400, 'Vous ne pouvez pas retirer votre propre compte.'); await store.run('DELETE FROM members WHERE family=:fam AND id=?', id); await notify('state'); return {}; }],
+    ['PATCH', /^\/api\/family$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); await store.run('UPDATE families SET name=?, zone=? WHERE id=:fam', str(b.name, 'Nom de la famille', 60), ['A', 'B', 'C'].includes(b.zone) ? b.zone : null); await notify('state'); return {}; }],
+    // Nouveau code de secours pour soi ; l'ancien cesse de fonctionner.
+    ['POST', /^\/api\/recovery$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); await confirmed(me, b.password); const recovery = auth.newRecovery(); await store.run('UPDATE members SET recovery=? WHERE family=:fam AND id=?', auth.recoveryHash(recovery), me.id); await notify('state'); return { recovery }; }],
+    // Suppression définitive de la famille : la base efface en cascade tout ce qui lui appartient.
+    ['POST', /^\/api\/family\/delete$/, async ({ me, store }, req) => {
+      parents(me); const b = await json(req); await confirmed(me, b.password);
+      const files = await store.all('SELECT id FROM files WHERE family=:fam');
+      await store.run('DELETE FROM families WHERE id=:fam');
+      for (const f of files) await store.delFile(f.id);
+      return online ? {} : Response.json({}, { headers: { 'Set-Cookie': auth.cookie('') } });
+    }],
+    ['POST', /^\/api\/backup$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); return new Response(ReadableStream.from(writeBackup(store, password(b.password))), { headers: { 'Content-Type': 'application/octet-stream' } }); }],
+    ['GET', /^\/api\/vacances$/, ({ store }) => vacances(store)],
+    ['POST', /^\/api\/files$/, async ({ me, store, notify }, req) => {
       const type = req.headers.get('content-type');
-      if (!Object.hasOwn(FILE_TYPES, type)) throw new Refus(415, 'Formats acceptés : PDF, JPEG, PNG ou WebP.');
+      if (!FILE_TYPES.includes(type)) throw new Refus(415, 'Formats acceptés : PDF, JPEG, PNG ou WebP.');
       const buf = await body(req, MAX_FILE), id = newId();
-      if (room && Number((await store.get('SELECT COALESCE(SUM(size),0) AS n FROM files')).n) + buf.length > room) throw new Refus(413, 'L’espace gratuit réservé aux documents est plein. Supprimez-en ou réduisez leur taille.');
+      if ((room && await used(store) + buf.length > room) || (total && await used(base) + buf.length > total)) throw new Refus(413, 'L’espace gratuit réservé aux documents est plein. Supprimez-en ou réduisez leur taille.');
       let name = 'document'; try { name = decodeURIComponent(req.headers.get('x-nom') || name).replace(/[\r\n"\\/]/g, '').slice(0, 120); } catch {}
-      await store.run('INSERT INTO files VALUES(?,?,?,?,?,?)', id, name, type, buf.length, me.id, Date.now());
-      try { await store.putFile(id, buf); } catch (e) { await store.run('DELETE FROM files WHERE id=?', id); throw e; }
+      await store.run('INSERT INTO files(family,id,name,type,size,author,at) VALUES(:fam,?,?,?,?,?,?)', id, name, type, buf.length, me.id, Date.now());
+      try { await store.putFile(id, buf); } catch (e) { await store.run('DELETE FROM files WHERE family=:fam AND id=?', id); throw e; }
       return { id, name };
     }],
     // Le navigateur ouvre un document dans un onglet, sans pouvoir y joindre la session : adresse signée, valable une minute.
-    ['POST', /^\/api\/files\/([\w-]+)$/, async (me, req, [id]) => {
-      const f = await store.get('SELECT * FROM files WHERE id=?', id);
-      const holder = f ? await store.all(`SELECT kind, data FROM items WHERE ${store.field('file')}=?`, id) : [];
+    ['POST', /^\/api\/files\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => {
+      const f = await store.get('SELECT * FROM files WHERE family=:fam AND id=?', id);
+      const holder = f ? await store.all(`SELECT kind, data FROM items WHERE family=:fam AND ${store.field('file')}=?`, id) : [];
       if (!f || !(holder.some((h) => canRead(me, h.kind, JSON.parse(h.data))) || f.author === me.id)) throw new Refus(404, 'Fichier introuvable.');
       const end = Date.now() + 60e3;
       return { url: `files/${id}?e=${end}&s=${store.sign(`${id}.${end}`)}` };
     }],
-    ['GET', /^\/api\/school$/, (me) => school.snapshot(me)],
-    ['POST', /^\/api\/school\/connect$/, async (me, req) => {
+    ['GET', /^\/api\/school$/, ({ me, store }) => school.snapshot(store, me)],
+    ['POST', /^\/api\/school\/connect$/, async ({ me, store, notify }, req) => {
       parents(me); const b = await json(req); let secret, label;
       if (b.provider === 'ecoledirecte') { secret = { username: str(b.username, 'Identifiant', 120), password: str(b.password, 'Mot de passe', 200) }; label = 'École Directe'; }
       else if (b.provider === 'pronote' && b.qr) {
@@ -140,25 +186,25 @@ export function createApi(store, { providers, online = false, code, poll = 4, ro
       } else if (b.provider === 'pronote') { secret = { url: str(b.url, 'Adresse Pronote', 300), kind: b.as === 'eleve' ? 6 : 7, username: str(b.username, 'Identifiant', 120), password: str(b.password, 'Mot de passe', 200) }; label = 'Pronote'; }
       else if (b.provider === 'demo') { secret = {}; label = 'École de démonstration'; }
       else throw new Refus(400, 'Service scolaire inconnu.');
-      return school.connect(me.id, b.provider, secret, label, b.account || undefined);
+      return school.connect(store, me.id, b.provider, secret, label, b.account || undefined);
     }],
-    ['POST', /^\/api\/school\/answer$/, async (me, req) => { parents(me); const b = await json(req); return school.answer(me.id, String(b.flow), b.answer); }],
-    ['POST', /^\/api\/school\/sync$/, async (me, req) => { const b = await json(req); await school.refresh(b.force ? 60e3 : 10 * 60e3); return {}; }],
-    ['DELETE', /^\/api\/school\/accounts\/([\w-]+)$/, async (me, req, [id]) => { parents(me); await store.run('DELETE FROM school_accounts WHERE id=?', id); await notify('school'); return {}; }],
-    ['PATCH', /^\/api\/school\/students\/([\w-]+)$/, async (me, req, [id]) => { parents(me); const b = await json(req); if (b.member) await findMember(b.member); await store.run('UPDATE students SET member=? WHERE id=?', b.member || null, id); await notify('school'); return {}; }],
-    ['POST', /^\/api\/school\/homework$/, async (me, req) => {
-      const b = await json(req), s = await store.get('SELECT * FROM students WHERE id=?', String(b.student));
+    ['POST', /^\/api\/school\/answer$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); return school.answer(store, me.id, String(b.flow), b.answer); }],
+    ['POST', /^\/api\/school\/sync$/, async ({ me, store, notify }, req) => { const b = await json(req); await school.refresh(store, b.force ? 60e3 : 10 * 60e3); return {}; }],
+    ['DELETE', /^\/api\/school\/accounts\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); await store.run('DELETE FROM school_accounts WHERE family=:fam AND id=?', id); await notify('school'); return {}; }],
+    ['PATCH', /^\/api\/school\/students\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); const b = await json(req); if (b.member) await findMember(store, b.member); await store.run('UPDATE students SET member=? WHERE family=:fam AND id=?', b.member || null, id); await notify('school'); return {}; }],
+    ['POST', /^\/api\/school\/homework$/, async ({ me, store, notify }, req) => {
+      const b = await json(req), s = await store.get('SELECT * FROM students WHERE family=:fam AND id=?', String(b.student));
       if (!s || (me.role !== 'parent' && s.member !== me.id)) throw new Refus(404, 'Devoir introuvable.');
-      await store.run('INSERT INTO homework_done VALUES(?,?,?) ON CONFLICT(student,hw) DO UPDATE SET done=excluded.done', s.id, String(b.id).slice(0, 80), b.done ? 1 : 0);
+      await store.run('INSERT INTO homework_done(family,student,hw,done) VALUES(:fam,?,?,?) ON CONFLICT(student,hw) DO UPDATE SET done=excluded.done', s.id, String(b.id).slice(0, 80), b.done ? 1 : 0);
       await notify('school'); return {};
     }],
   ];
 
   // Vacances scolaires officielles (données ouvertes de l'Éducation nationale), gardées une semaine.
-  async function vacances() {
-    const zone = (await store.get('SELECT zone FROM family'))?.zone;
+  async function vacances(store) {
+    const zone = (await store.get('SELECT zone FROM families WHERE id=:fam'))?.zone;
     if (!zone) return [];
-    const key = `vacances:${zone}`, c = await store.get('SELECT * FROM cache WHERE key=?', key);
+    const key = `vacances:${zone}`, c = await base.get('SELECT * FROM cache WHERE key=?', key);
     if (c && Date.now() - c.at < 7 * 864e5) return JSON.parse(c.value);
     try {
       const where = `zones="Zone ${zone}" and end_date>"${new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10)}" and population in ("-","Élèves")`;
@@ -168,21 +214,21 @@ export function createApi(store, { providers, online = false, code, poll = 4, ro
       const day = (s, shift = 0) => new Date(new Date(s).getTime() + shift).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
       const list = (await r.json()).results.map((x) => ({ title: x.description, start: day(x.start_date), end: x.end_date ? day(x.end_date, -36e5) : day(x.start_date) }))
         .map((v) => (v.end < v.start ? { ...v, end: v.start } : v));
-      await store.run('INSERT INTO cache VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, at=excluded.at', key, JSON.stringify(list), Date.now());
+      await base.run('INSERT INTO cache(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, at=excluded.at', key, JSON.stringify(list), Date.now());
       return list;
     } catch { return c ? JSON.parse(c.value) : []; }
   }
 
   async function download(id, q) {
     const end = Number(q.get('e'));
-    const f = end > Date.now() && same(q.get('s') || '', store.sign(`${id}.${end}`)) && await store.get('SELECT * FROM files WHERE id=?', id), data = f && await store.getFile(id);
+    const f = end > Date.now() && same(q.get('s') || '', base.sign(`${id}.${end}`)) && await base.get('SELECT * FROM files WHERE id=?', id), data = f && await base.getFile(id);
     if (!data) throw new Refus(404, 'Ce lien a expiré. Rouvrez le document depuis HOMI.');
     return new Response(data, { headers: { 'Content-Type': f.type, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}` } });
   }
   // Fichiers envoyés puis jamais rattachés, ou dont la fiche a été supprimée.
   async function sweep() {
-    for (const f of await store.all(`SELECT id FROM files WHERE COALESCE(at,0)<? AND id NOT IN (SELECT ${store.field('file')} FROM items WHERE ${store.field('file')} IS NOT NULL)`, Date.now() - 864e5)) {
-      await store.run('DELETE FROM files WHERE id=?', f.id); await store.delFile(f.id);
+    for (const f of await base.all(`SELECT id FROM files WHERE COALESCE(at,0)<? AND id NOT IN (SELECT ${base.field('file')} FROM items WHERE ${base.field('file')} IS NOT NULL)`, Date.now() - 864e5)) {
+      await base.run('DELETE FROM files WHERE id=?', f.id); await base.delFile(f.id);
     }
   }
   // `path` commence par /api/ ; `ip` sert seulement à limiter les essais de connexion.
@@ -197,9 +243,10 @@ export function createApi(store, { providers, online = false, code, poll = 4, ro
       if (file) out = await download(file[1], new URL(req.url).searchParams);
       else if (Object.hasOwn(open, key)) out = await open[key](req, ip);
       else {
-        const me = await auth.sessionMember(store, req);
+        const me = await auth.sessionMember(base, req);
         if (!me) throw new Refus(401, 'Votre session a expiré. Reconnectez-vous.');
-        for (const [m, re, fn] of routes) { const hit = m === req.method && re.exec(path); if (hit) { out = await fn(me, req, hit.slice(1)); break; } }
+        const ctx = { me, store: scoped(base, me.family), notify: (what) => notify(me.family, what) };
+        for (const [m, re, fn] of routes) { const hit = m === req.method && re.exec(path); if (hit) { out = await fn(ctx, req, hit.slice(1)); break; } }
         if (out === undefined) throw new Refus(404, 'Introuvable.');
       }
       r = out instanceof Response ? out : Response.json(out);

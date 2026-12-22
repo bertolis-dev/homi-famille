@@ -24,17 +24,23 @@ Une sauvegarde complète se télécharge aussi dans l'application (Famille, Sauv
 GitHub Pages affiche l'application, une fonction Supabase fait tourner le serveur et Postgres garde les données.
 
 1. Sur supabase.com, créer un projet « homi » dans la région de Paris (offre gratuite : deux projets actifs au plus).
-2. `npx supabase login`, puis `npm run en-ligne -- <référence du projet>`. Cela crée `HOMI_KEY` et `HOMI_CODE` dans `data/en-ligne.env` et installe le serveur.
+2. `npx supabase login`, puis `npm run en-ligne -- <référence du projet>`. Cela crée `HOMI_KEY` dans `data/en-ligne.env` et installe le serveur.
 3. Rendre le dépôt GitHub public (nécessaire à GitHub Pages sans abonnement), choisir « GitHub Actions » dans Settings, Pages, et créer la variable de dépôt `HOMI_API` : `https://<référence>.supabase.co/functions/v1/homi`.
-4. Lancer l'action « Pages », ouvrir l'adresse en github.io, saisir `HOMI_CODE`, puis créer la famille ou reprendre une sauvegarde `.homi`.
+4. Lancer l'action « Pages », ouvrir l'adresse en github.io, puis créer la famille ou reprendre une sauvegarde `.homi`.
 
 Ne changez jamais `HOMI_KEY` : elle déchiffre les documents et les accès scolaires. `data/` n'est jamais envoyé sur GitHub.
 
 - Écrans mis à jour toutes les 20 secondes. L'école est relevée tous les quarts d'heure par la base elle-même (`pg_cron`).
-- Documents limités à 100 Mo au total, 10 Mo chacun.
+- Inscription ouverte à tous : 200 familles au plus, 5 créations par jour et par adresse.
+- Documents limités à 10 Mo chacun, 20 Mo par famille et 300 Mo au total. Ces limites sont dans `server/supabase.js`.
 - L'offre gratuite de Supabase ne fait pas de sauvegarde : téléchargez-en une régulièrement (Famille, Sauvegarde). Elle met en pause un projet inutilisé pendant une semaine, après un courriel.
 - Après un déménagement, ne laissez pas tourner l'ancienne installation : les jetons Pronote ne servent qu'une fois et les deux se déconnecteraient l'une l'autre.
 - Après une modification du serveur, relancer l'étape 2. Les pages se republient à chaque envoi sur `main`.
+
+## Plusieurs familles
+
+En ligne, une même installation accueille plusieurs familles ; sur un ordinateur, une seule. Chaque ligne de la base appartient à une famille et les requêtes passent par `server/scope.js`, qui refuse toute requête sans famille. `test/familles.test.js` vérifie qu'une famille ne peut ni voir ni modifier les données d'une autre.
+Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscription : HOMI n'envoie pas de courriel. Un parent peut supprimer sa famille et toutes ses données (Famille, Vos données).
 
 ## École
 

@@ -15,7 +15,7 @@ export async function checkPassword(p, stored) {
 export async function startSession(store, member) {
   const token = crypto.randomBytes(32).toString('base64url');
   await store.run('DELETE FROM sessions WHERE expires<?', Date.now());
-  await store.run('INSERT INTO sessions VALUES(?,?,?)', sha(token), member, Date.now() + LIFE);
+  await store.run('INSERT INTO sessions(hash,member,expires) VALUES(?,?,?)', sha(token), member, Date.now() + LIFE);
   return token;
 }
 // Cookie sur l'ordinateur ; en-tête en ligne, où les pages et le serveur ont deux adresses différentes.
@@ -27,14 +27,17 @@ export const sessionMember = async (store, req) => {
 export const endSession = async (store, req) => { const t = tokenOf(req); if (t) await store.run('DELETE FROM sessions WHERE hash=?', sha(t)); };
 export const cookie = (token) => `homi=${token || ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? LIFE / 1000 : 0}`;
 
-// Essais ratés par quart d'heure : 10 par adresse, 60 par identifiant (assez haut pour
-// qu'un inconnu ne puisse pas empêcher un parent de se connecter).
+// Code de secours donné à l'inscription : il remplace un mot de passe oublié, sans dépendre d'un courriel.
+export const newRecovery = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 5 }, () => Array.from({ length: 4 }, () => A[crypto.randomInt(A.length)]).join('')).join('-'); };
+export const recoveryHash = (c) => sha(`secours:${String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '')}`);
+
+// Compteurs d'essais, remis à zéro après `window` (un quart d'heure sauf indication).
 export const limiter = (store) => ({
-  async blocked(k) { const t = await store.get('SELECT n, until FROM tries WHERE k=?', sha(k)); return !!t && t.until > Date.now() && t.n >= (k.startsWith('ip:') ? 10 : 60); },
-  async fail(k) {
+  async over(k, max) { const t = await store.get('SELECT n, until FROM tries WHERE k=?', sha(k)); return !!t && t.until > Date.now() && t.n >= max; },
+  async count(k, window = QUARTER) {
     const now = Date.now();
     await store.run('DELETE FROM tries WHERE until<?', now);
-    await store.run('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=tries.n+1', sha(k), now + QUARTER);
+    await store.run('INSERT INTO tries(k,n,until) VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=tries.n+1', sha(k), now + window);
   },
   clear: (k) => store.run('DELETE FROM tries WHERE k=?', sha(k)),
 });

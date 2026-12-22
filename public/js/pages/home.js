@@ -1,8 +1,10 @@
 import { html, useState, useEffect } from '../../vendor/preact.js';
-import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, act, api, openDialog } from '../store.js';
-import { Icon, Who, Empty, Panel, Head, Add, TaskRow, addItem, editItem } from '../ui.js';
+import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, act, api, openDialog, nextBirthday } from '../store.js';
+import { Icon, Who, Face, Empty, Panel, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';
 import { RoutineList } from './tasks.js';
+import { Scene, phase } from '../scene.js';
+import { PartyBanner, feted } from '../fete.js';
 
 const H0 = 7, H1 = 22, SPAN = (H1 - H0) * 60;
 const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3) - H0 * 60;
@@ -28,7 +30,7 @@ function Day({ day }) {
   const free = lanes.every((l) => !l.blocks.length);
   return html`${whole.length > 0 && html`<div class="row wrap" style="margin-bottom:12px">${whole.map((e) => html`<button key=${e.id} class="ev ${mc(e.members?.length === 1 ? e.members[0] : '')}" style="width:auto;padding:5px 10px" onClick=${() => openBlock({ item: e })}>${e.title}${e.last && !e.first ? ' (dernier jour)' : ''}</button>`)}</div>`}
     <div class="lanes"><span /><div class="hours" aria-hidden="true">${Array.from({ length: H1 - H0 }, (_, i) => html`<span key=${i}>${H0 + i} h</span>`)}</div>
-      ${lanes.map(({ m, blocks }) => { const rs = rows(blocks), n = rs[0]?.of || 1; return html`<div key=${m.id} class="lane-name">${m.name}</div><div key=${`${m.id}b`} class="lane ${mc(m.id)}" style=${`height:${n > 1 ? n * 38 + 6 : 48}px`}>${rs.map((b) => {
+      ${lanes.map(({ m, blocks }) => { const rs = rows(blocks), n = rs[0]?.of || 1; return html`<div key=${m.id} class="lane-name">${m.id !== '*' && html`<${Face} m=${m} />`}<span>${m.name}</span></div><div key=${`${m.id}b`} class="lane ${mc(m.id)}" style=${`height:${n > 1 ? n * 38 + 6 : 48}px`}>${rs.map((b) => {
         const a = Math.max(0, Math.min(SPAN - 30, mins(b.a))), z = Math.max(a + 30, Math.min(SPAN, mins(b.z)));
         return html`<button key=${b.key} title=${`${b.title}, ${b.a} à ${b.z}`} style=${`left:${(a / SPAN) * 100}%;width:calc(${((z - a) / SPAN) * 100}% - 2px);${n > 1 ? `top:${b.r * 38 + 4}px;height:36px;bottom:auto` : ''}`} onClick=${() => openBlock(b)}><span>${b.title}</span><span>${b.a} – ${b.z}</span></button>`; })}</div>`; })}
       ${day === today() && pos > 0 && pos < 100 && html`<div class="now-wrap" aria-hidden="true"><div class="now" style=${`left:${pos}%`} /></div>`}</div>
@@ -49,18 +51,22 @@ export function Home() {
   const notes = of('note').sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || b.created - a.created).slice(0, 5), news = S.school.news.slice(0, 5);
   const hol = holidays(+day.slice(0, 4))[day], vac = S.vac.find((v) => v.start <= day && v.end >= day);
   const routineKids = (isParent() ? kids() : [member(S.me.id)]).filter((k) => k && of('routine').some((r) => r.member === k.id));
-  return html`<${Head} title=${cap(fmt.long(day))}><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${quickAdd} /><//>
+  const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event'), day, day).length;
+  const sum = [!shift && (tasks.length ? many(tasks.length, 'chose à faire', 'choses à faire')  : 'rien d’urgent'), meets > 0 && many(meets, 'rendez-vous', 'rendez-vous'), hw.length > 0 && many(hw.length, 'devoir à venir', 'devoirs à venir')].filter(Boolean).join(', ') || 'rien de prévu';
+  const soon = S.members.filter((m) => m.birth).map((m) => ({ m, ...nextBirthday(m) })).filter((b) => b.days > 0 && b.days <= 30 && b.age > 0).sort((a, b) => a.days - b.days)[0];
+  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.name} fête ses ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${quickAdd} /></div></div><${Scene} members=${S.members} when=${now} party=${feted().length > 0} /></header>
+    <${PartyBanner} />
     <section class="panel" aria-label="La journée">${(hol || vac) && html`<p class="small" style="margin-bottom:10px"><span class="tag sun">${hol || vac.title}</span></p>`}<${Day} day=${day} /></section>
     <div class="cols"><div class="stack">
-      <${Panel} title="À faire aujourd’hui" action=${html`<a class="link" href="#/taches">Toutes les tâches</a>`}>${tasks.length ? html`<ul class="list">${tasks.slice(0, 8).map((x) => html`<${TaskRow} key=${x.id} t=${x} />`)}</ul>` : html`<${Empty}>Tout est fait pour aujourd’hui.<//>`}<//>
-      ${routineKids.map((k) => html`<${Panel} key=${k.id} title=${`Routine de ${k.name}`}><${RoutineList} kid=${k.id} /><//>`)}
-      ${(S.school.students.length > 0) && html`<${Panel} title="Devoirs à venir" action=${html`<a class="link" href="#/ecole">Ouvrir l’école</a>`}>${hw.length ? html`<ul class="list">${hw.slice(0, 8).map((h, i) => html`<${HwRow} key=${h.s.id + h.id + i} h=${h} s=${h.s} who />`)}</ul>` : html`<${Empty}>Aucun devoir dans les trois prochains jours.<//>`}<//>`}
+      <${Panel} icon="tasks" title="À faire aujourd’hui" action=${html`<a class="link" href="#/taches">Toutes les tâches</a>`}>${tasks.length ? html`<ul class="list">${tasks.slice(0, 8).map((x) => html`<${TaskRow} key=${x.id} t=${x} />`)}</ul>` : html`<${Empty}>Tout est fait pour aujourd’hui.<//>`}<//>
+      ${routineKids.map((k) => html`<${Panel} key=${k.id} icon="check" title=${`Routine de ${k.name}`}><${RoutineList} kid=${k.id} /><//>`)}
+      ${(S.school.students.length > 0) && html`<${Panel} icon="school" title="Devoirs à venir" action=${html`<a class="link" href="#/ecole">Ouvrir l’école</a>`}>${hw.length ? html`<ul class="list">${hw.slice(0, 8).map((h, i) => html`<${HwRow} key=${h.s.id + h.id + i} h=${h} s=${h.s} who />`)}</ul>` : html`<${Empty}>Aucun devoir dans les trois prochains jours.<//>`}<//>`}
     </div><div class="stack">
-      <${Panel} title="Au menu" action=${html`<a class="link" href="#/repas">La semaine</a>`}>${meals.length ? html`<ul class="list">${meals.sort((a, b) => (a.slot < b.slot ? -1 : 1)).map((m) => html`<li key=${m.id}><span class="small soft" style="width:3rem">${m.slot}</span><b>${m.title}</b></li>`)}</ul>` : html`<${Empty}>Aucun repas prévu aujourd’hui.<//>`}
+      <${Panel} icon="meal" title="Au menu" action=${html`<a class="link" href="#/repas">La semaine</a>`}>${meals.length ? html`<ul class="list">${meals.sort((a, b) => (a.slot < b.slot ? -1 : 1)).map((m) => html`<li key=${m.id}><span class="small soft" style="width:3rem">${m.slot}</span><b>${m.title}</b></li>`)}</ul>` : html`<${Empty}>Aucun repas prévu aujourd’hui.<//>`}
         <p class="small" style="padding-top:8px"><a href="#/courses">${shop.length ? `${shop.length} article${shop.length > 1 ? 's' : ''} à acheter` : 'La liste de courses est vide'}</a></p><//>
-      ${news.length > 0 && html`<${Panel} title="Du nouveau à l’école"><ul class="list">${news.map((n) => { const s = S.school.students.find((x) => x.id === n.student); return html`<li key=${n.id}><div class="grow"><b>${n.title}</b><div class="small soft">${n.body}</div></div>${s && (s.member ? html`<${Who} id=${s.member} />` : html`<span class="small soft">${s.name}</span>`)}</li>`; })}</ul><//>`}
-      <${Panel} title="À ne pas oublier" action=${html`<a class="link" href="#/maison">Tout voir</a>`}>${dl.length ? html`<ul class="list">${dl.map((d, i) => html`<li key=${i}><button class="open" onClick=${() => editItem(d.item)}><b>${d.label}</b><div class="small ${d.date < t ? 'bad' : 'soft'}">${cap(rel(d.date))}</div></button></li>`)}</ul>` : html`<${Empty}>Aucune échéance dans les 45 jours.<//>`}<//>
-      <${Panel} title="Mots de la famille" action=${html`<button class="link" onClick=${() => addItem('note')}>Écrire</button>`}>${notes.length ? html`<ul class="list">${notes.map((n) => html`<li key=${n.id}><button class="open pre" onClick=${() => editItem(n)}>${n.title}</button><${Who} id=${n.author} /></li>`)}</ul>` : html`<${Empty}>Laissez un mot, comme sur le frigo.<//>`}<//>
+      ${news.length > 0 && html`<${Panel} icon="star" title="Du nouveau à l’école"><ul class="list">${news.map((n) => { const s = S.school.students.find((x) => x.id === n.student); return html`<li key=${n.id}><div class="grow"><b>${n.title}</b><div class="small soft">${n.body}</div></div>${s && (s.member ? html`<${Who} id=${s.member} />` : html`<span class="small soft">${s.name}</span>`)}</li>`; })}</ul><//>`}
+      <${Panel} icon="bell" title="À ne pas oublier" action=${html`<a class="link" href="#/maison">Tout voir</a>`}>${dl.length ? html`<ul class="list">${dl.map((d, i) => html`<li key=${i}><button class="open" onClick=${() => editItem(d.item)}><b>${d.label}</b><div class="small ${d.date < t ? 'bad' : 'soft'}">${cap(rel(d.date))}</div></button></li>`)}</ul>` : html`<${Empty}>Aucune échéance dans les 45 jours.<//>`}<//>
+      <${Panel} icon="note" title="Mots de la famille" action=${html`<button class="link" onClick=${() => addItem('note')}>Écrire</button>`}>${notes.length ? html`<ul class="list">${notes.map((n) => html`<li key=${n.id}><button class="open pre" onClick=${() => editItem(n)}>${n.title}</button><${Who} id=${n.author} /></li>`)}</ul>` : html`<${Empty}>Laissez un mot, comme sur le frigo.<//>`}<//>
     </div></div>`;
 }
 export const HwRow = ({ h, s, who }) => html`<li class=${h.done ? 'done' : ''}><input type="checkbox" class="check" checked=${h.done} aria-label=${`Fait : ${h.subject}`} onChange=${() => act(() => api('POST', 'school/homework', { student: s.id, id: h.id, done: !h.done }))} /><div class="grow"><b>${h.subject}</b> ${h.test && html`<span class="tag sun">Contrôle</span>`}<div class="small soft pre">${h.text || 'Pas de détail fourni par l’école.'}</div></div>${who && html`<div style="text-align:right">${s.member ? html`<${Who} id=${s.member} />` : html`<span class="small soft">${s.name}</span>`}<div class="small soft">${cap(rel(h.due))}</div></div>`}</li>`;

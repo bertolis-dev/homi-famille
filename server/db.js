@@ -4,14 +4,21 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import crypto from 'node:crypto';
-import { sealer } from './crypto.js';
-import { ddl } from './schema.js';
+import { sealer, newId } from './crypto.js';
+import { ddl, indexes, upgrade } from './schema.js';
 
 export function openStore(dir) {
   mkdirSync(join(dir, 'fichiers'), { recursive: true });
   const db = new DatabaseSync(join(dir, 'homi.db'));
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; ${ddl('', 'INTEGER PRIMARY KEY').join(';')}; CREATE INDEX IF NOT EXISTS items_kind ON items(kind);`);
-  for (const [t, c] of [['files', 'at'], ['school_accounts', 'busy_until']]) if (!db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} BIGINT`);
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON');
+  const has = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+  if (has('family').length) {
+    // Installation d'une version précédente, parfois antérieure aux compteurs.
+    db.exec('BEGIN; CREATE TABLE IF NOT EXISTS rev(what TEXT); CREATE TABLE IF NOT EXISTS flows(id TEXT)');
+    for (const [t, c] of [['files', 'at'], ['school_accounts', 'busy_until']]) if (!has(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} BIGINT`);
+    db.exec(`${upgrade('', newId(), Date.now()).join(';')}; COMMIT`);
+  }
+  db.exec([...ddl('', 'INTEGER PRIMARY KEY'), ...indexes('')].join(';'));
 
   // Clé de chiffrement : variable HOMI_KEY, sinon fichier local créé au premier démarrage.
   const keyFile = join(dir, 'cle-secrete.txt');

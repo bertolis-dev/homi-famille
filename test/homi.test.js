@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { start, client, sqlite, pglite } from './outils.js';
+import { start, client, sqlite, pglite, fam, BORN } from './outils.js';
 import { addMonths, occurrencesBetween, nextAfter, expandEvents, holidays, today, addDays } from '../public/js/dates.js';
 import { parseItem } from '../public/js/courses.js';
 
@@ -22,15 +22,17 @@ test('Courses : quantité et rayon', () => {
 });
 for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test(`Serveur (${where}) : installation, droits des enfants, fichiers chiffrés, école`, async (t) => {
   const school = { secret: () => ({ students: [{ ext: '1', name: 'Zoé Durand', class: '', school: '' }, { ext: '2', name: 'Max Durand', class: '', school: '' }], motdepasse: 'tres-secret' }), connect: async () => {}, read: async (ext) => ({ grades: [{ id: ext, text: '15', value: 15, out: 20, subject: 'M' }], homework: [{ id: 'h', due: today(), done: false }] }) };
-  const { app, base, raw } = await start(t, make, { providers: { demo: () => school } }), online = where !== 'ordinateur', CODE = online ? { code: 'code-installation-123' } : {};
+  const { app, base, raw } = await start(t, make, { providers: { demo: () => school } }), online = where !== 'ordinateur';
   const mum = client(base), zoe = client(base), nobody = client(base);
-  assert.equal((await mum('POST', 'setup', { ...CODE, family: 'D', name: 'Ana', login: 'Ana', password: 'court' })).s, 400);
-  assert.equal((await mum('POST', 'setup', { ...CODE, family: 'D', name: 'Ana', login: 'Ana', password: 'motdepasse-long' })).s, 200);
-  assert.equal((await nobody('POST', 'setup', { family: 'X', name: 'X', login: 'x', password: 'motdepasse-long' })).s, 403);
+  assert.equal((await mum('POST', 'setup', { ...fam, password: 'court' })).s, 400);
+  for (const birth of [undefined, '2020-01-01', '1985-02-30', '2999-01-01']) assert.equal((await mum('POST', 'setup', { ...fam, birth })).s, 400, String(birth));
+  assert.equal((await mum('POST', 'setup', { ...fam, login: 'Ana' })).s, 200);
+  if (!online) assert.equal((await nobody('POST', 'setup', { ...fam, login: 'x' })).s, 403);
+  for (const bad of [{ role: 'chef' }, { role: undefined }, { birth: '' }]) assert.equal((await mum('POST', 'members', { name: 'Y', role: 'enfant', birth: '2015-01-01', ...bad })).s, 400);
   assert.equal((await nobody('GET', 'items')).s, 401);
   assert.equal((await mum('POST', 'items/note', { title: 'x' }, { 'X-Homi': '' })).s, 403);
-  await mum('POST', 'members', { name: 'Zoé', role: 'enfant', color: 2, login: 'zoe', password: 'motdepasse-zoe' });
-  await mum('POST', 'members', { name: 'Max', role: 'enfant', color: 3 });
+  await mum('POST', 'members', { name: 'Zoé', role: 'enfant', birth: '2012-02-29', color: 2, login: 'zoe', password: 'motdepasse-zoe' });
+  await mum('POST', 'members', { name: 'Max', role: 'enfant', birth: '2015-06-01', color: 3 });
   assert.equal((await zoe('POST', 'login', { login: 'zoe', password: 'mauvais' })).s, 401);
   assert.equal((await zoe('POST', 'login', { login: ' ZOE ', password: 'motdepasse-zoe' })).s, 200);
   const ms = (await mum('GET', 'state')).j.members, Z = ms.find((m) => m.name === 'Zoé').id, M = ms.find((m) => m.name === 'Max').id;
@@ -40,8 +42,8 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   const seen = (await zoe('GET', 'items')).j.map((i) => i.title); assert.deepEqual(seen, ['Vaccin Zoé']);
   for (const k of ['expense', 'task', 'health', 'paper', 'taskdone']) assert.equal((await zoe('POST', `items/${k}`, { title: 'x', member: Z, date: today(), amount: 1 })).s, 403, k);
   assert.equal((await zoe('POST', 'items/constructor', {})).s, 404);
-  assert.equal((await zoe('POST', 'members', { name: 'Y', role: 'parent' })).s, 403);
-  assert.equal((await mum('PATCH', `members/${ms[0].id}`, { name: 'Ana', role: 'enfant', login: 'ana' })).s, 400);
+  assert.equal((await zoe('POST', 'members', { name: 'Y', role: 'parent', birth: BORN })).s, 403);
+  assert.equal((await mum('PATCH', `members/${ms[0].id}`, { name: 'Ana', role: 'enfant', birth: BORN, login: 'ana' })).s, 400);
   assert.equal((await mum('POST', 'items/event', { title: 'x', date: '2026-13-01' })).s, 400);
   assert.equal((await mum('POST', 'items/expense', { title: 'x', date: today(), amount: -5 })).s, 400);
 

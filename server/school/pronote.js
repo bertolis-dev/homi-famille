@@ -41,7 +41,7 @@ export class Pronote {
           if (['SecurityError', 'SuspendedIPError', 'RateLimitedError', 'PageUnavailableError', 'BusyPageError'].some((k) => e instanceof P[k]) || e instanceof TypeError) throw e;
           throw new SchoolError('QR code refusé : il expire au bout de dix minutes et le code à 4 chiffres doit être le bon. Générez-en un nouveau.', { reconnect: true });
         }
-      } else if (this.s.token) r = await L.loginToken(session, { url: this.s.url, kind: this.s.kind, username: this.s.username, token: this.s.token, deviceUUID, navigatorIdentifier: this.s.navigator });
+      } else if (this.s.token) r = await L.loginToken(session, { url: checkUrl(this.s.url).replace(/\/$/, ''), kind: this.s.kind, username: this.s.username, token: this.s.token, deviceUUID, navigatorIdentifier: this.s.navigator });
       else r = await L.loginCredentials(session, { url: checkUrl(this.s.url), kind: this.s.kind, username: this.s.username, password: this.s.password, deviceUUID });
     } catch (e) {
       if (e instanceof P.SecurityError) return this.security(session, e.handle, save);

@@ -14,7 +14,7 @@ export async function send(method, path, body, raw) {
   catch { throw new Error('HOMI est injoignable. Vérifiez votre connexion.'); }
   if (r.ok) return r;
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && path !== 'login') { session(null); if (S.me) { S.me = null; loadState(); } }
+  if (r.status === 401 && !['login', 'recover'].includes(path)) { session(null); if (S.me) { S.me = null; loadState(); } }
   throw new Error(j.error || 'Une erreur est survenue.');
 }
 export async function api(...a) {
@@ -44,6 +44,7 @@ export async function loadState() {
     const s = await api('GET', 'state');
     if (s.me) { const [items, school, vac] = await Promise.all([api('GET', 'items'), api('GET', 'school'), api('GET', 'vacances')]); Object.assign(S, { items, school, vac }); }
     Object.assign(S, s, { me: s.me || null, ready: true, failed: null });
+    if (s.me) try { localStorage.setItem('homi-deja', '1'); } catch {}
     if (!s.me) asked = 0;
     plan();
     bump(); syncSoon();
@@ -94,6 +95,9 @@ export function deadlines(days = 60) {
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+// Prochain anniversaire : sa date, dans combien de jours, et l'âge fêté.
+export const nextBirthday = (m) => { const date = nextAfter(m.birth, 'yearly', addDays(today(), -1)); return { date, days: diffDays(today(), date), age: +date.slice(0, 4) - +m.birth.slice(0, 4) }; };
+export const ageOf = (birth) => { if (birth > today()) return ''; const n = nextBirthday({ birth }), a = n.days ? n.age - 1 : n.age; if (a >= 2) return `${a} ans`; const m = Math.max(0, (+today().slice(0, 4) - +birth.slice(0, 4)) * 12 + +today().slice(5, 7) - +birth.slice(5, 7) - (today().slice(8) < birth.slice(8) ? 1 : 0)); return `${m} mois`; };
 export const birthdays = () => S.members.filter((m) => m.birth).map((m) => ({ id: `n${m.id}`, title: `Anniversaire de ${m.name}`, date: m.birth, repeat: 'yearly', type: 'Anniversaire', members: [m.id], birthday: true }));
 export const lessonsOn = (day) => S.school.students.filter((s) => s.data?.lessons).flatMap((s) => s.data.lessons.filter((l) => l.start.startsWith(day)).map((l) => ({ ...l, student: s })));
 // Une journée de cours résumée : premier et dernier cours maintenus.

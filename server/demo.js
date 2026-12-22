@@ -2,6 +2,7 @@
 // Connexion : parent « claire » / enfant « jules », mot de passe « demo-homi-2026 ».
 import { addDays, monday, today } from '../public/js/dates.js';
 import { newId } from './crypto.js';
+import { scoped } from './scope.js';
 import { hashPassword } from './auth.js';
 
 const SUBJ = { Lucie: ['Français', 'Mathématiques', 'Histoire-géographie', 'Anglais', 'SVT', 'Physique-chimie', 'EPS'], Jules: ['Français', 'Mathématiques', 'Histoire-géographie', 'Anglais', 'Technologie', 'Arts plastiques', 'EPS'] };
@@ -33,12 +34,13 @@ export const demoProvider = (secret) => ({
   },
 });
 
-export async function seed({ store, school }) {
-  if (await store.get('SELECT 1 FROM family')) return;
+export async function seed({ store: base, school }) {
+  if (await base.get('SELECT 1 FROM families')) return;
+  const store = scoped(base, newId());
   const pass = await hashPassword('demo-homi-2026'), id = {}, d = (n) => addDays(today(), n), mon = monday(today());
-  await store.run('INSERT INTO family VALUES(1,?,NULL)', 'Martin');
+  await store.run('INSERT INTO families(id,name,created,seen) VALUES(:fam,?,?,?)', 'Martin', Date.now(), Date.now());
   for (const [i, [n, r, c, b, l]] of [['Claire', 'parent', 0, '1984-05-12', 'claire'], ['Thomas', 'parent', 1, '1982-09-30', 'thomas'], ['Lucie', 'enfant', 2, '2012-03-08', 'lucie'], ['Jules', 'enfant', 3, '2014-01-04', 'jules']].entries()) {
-    id[n] = newId(); await store.run('INSERT INTO members VALUES(?,?,?,?,?,?,?,?)', id[n], n, r, c, b, l, pass, `2026-01-0${i + 1}`);
+    id[n] = newId(); await store.run('INSERT INTO members(family,id,name,role,color,birth,login,pass,created) VALUES(:fam,?,?,?,?,?,?,?,?)', id[n], n, r, c, b, l, pass, `2026-01-0${i + 1}`);
   }
   const { Claire: C, Thomas: T, Lucie: L, Jules: J } = id;
   const todo = [], add = (kind, data) => { const k = newId(); todo.push([k, kind, JSON.stringify(data), C, Date.now(), Date.now()]); return k; };
@@ -72,7 +74,7 @@ export async function seed({ store, school }) {
   ['Bottes', 'Gants', 'Carte d’identité', 'Chargeurs'].forEach((title, i) => add('pack', { trip, title, done: i === 3 })); add('step', { trip, title: 'Tour du lac en bateau', date: d(56), time: '14:30' });
   add('note', { title: 'Le plombier passe jeudi matin, laisser le portail ouvert.', pinned: true });
   add('pocket', { member: J, title: 'Argent de poche', amount: 1500, date: m0, way: 'in' }); add('pocket', { member: J, title: 'Bande dessinée', amount: 690, date: today(), way: 'out' });
-  for (const x of todo) await store.run('INSERT INTO items VALUES(?,?,?,?,?,?)', ...x);
-  const { account } = await school.connect(C, 'demo', {}, 'École de démonstration');
+  for (const x of todo) await store.run('INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)', ...x);
+  const { account } = await school.connect(store, C, 'demo', {}, 'École de démonstration');
   await school.sync(account); await school.sync(account);
 }
