@@ -1,6 +1,6 @@
 # HOMI
 
-La vie de famille au même endroit : agenda, école (École Directe et Pronote), tâches et routines, récompenses, courses, repas, listes, budget, échéances, urgences, documents, santé, contacts, stocks, véhicules, animaux et voyages.
+La vie de famille au même endroit : agenda, école (École Directe et Pronote), tâches et routines, récompenses, courses, repas, listes, budget, échéances, urgences, documents, santé, contacts, stocks, voiture (entretien, frais, rappels), animaux et voyages.
 
 ## Lancer
 

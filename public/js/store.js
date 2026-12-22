@@ -98,13 +98,21 @@ export function deadlines(days = 60) {
     if (i.kind === 'paper') add(i, i.expires, `${i.title} expire`);
     if (i.kind === 'health') add(i, i.next, `${i.title}${member(i.member) ? ` (${member(i.member).name})` : ''}`);
     if (i.kind === 'vehicle') { add(i, i.inspection, `Contrôle technique ${i.title}`); add(i, i.insurance, `Assurance ${i.title}`); add(i, i.service, `Révision ${i.title}`); }
-    if (i.kind === 'pet') { add(i, i.vaccine, `Vaccin de ${i.title}`); add(i, i.parasite, `Antiparasitaire de ${i.title}`); }
+    if (i.kind === 'pet') { add(i, i.vaccine, `Vaccin de ${i.title}`); add(i, i.deworm, `Vermifuge de ${i.title}`); add(i, i.parasite, `Antiparasitaire de ${i.title}`); }
     if (i.kind === 'stock') add(i, i.expires, `${i.title} à consommer`);
     if (i.kind === 'bill') { add(i, i.end, `Fin d’engagement ${i.title}`); if (i.repeat !== 'monthly') add(i, nextAfter(i.date, i.repeat, addDays(today(), -1)), `${i.title}, ${money(i.amount)}`); }
     if (i.kind === 'trip') add(i, i.date >= today() ? i.date : null, `Départ pour ${i.title}`);
   }
+  // Carnets : seule la dernière ligne de chaque type rappelle ; les autres rappels sont déjà sur la fiche.
+  const last = {};
+  for (const l of S.items) { const ref = l[LOG[l.kind]]; if (ref && !ONFILE.includes(l.type)) { const k = `${ref} ${l.type}`; if (!last[k] || l.date >= last[k].date) last[k] = l; } }
+  for (const l of Object.values(last)) add(l, l.next, `${l.title || l.type}, ${logOwner(l)}`);
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+const LOG = { carlog: 'vehicle', petlog: 'pet' }, ONFILE = ['Contrôle technique', 'Révision', 'Vidange', 'Assurance', 'Vaccin', 'Vermifuge', 'Antiparasitaire'];
+const logOwner = (l) => S.items.find((i) => i.id === l[LOG[l.kind]])?.title || '';
+// Dépenses du budget : celles qu'on note, et les frais des carnets cochés « dans le budget ».
+export const spendings = () => S.items.filter((i) => i.kind === 'expense' || (LOG[i.kind] && i.budget && i.amount)).map((i) => (i.kind === 'expense' ? i : { ...i, title: `${i.title || i.type}, ${logOwner(i)}`, category: i.kind === 'carlog' ? 'Transport' : 'Animaux' }));
 // Prochain anniversaire : sa date, dans combien de jours, et l'âge fêté.
 export const nextBirthday = (m) => { const date = nextAfter(m.birth, 'yearly', addDays(today(), -1)); return { date, days: diffDays(today(), date), age: +date.slice(0, 4) - +m.birth.slice(0, 4) }; };
 export const ageOf = (birth) => { if (birth > today()) return ''; const n = nextBirthday({ birth }), a = n.days ? n.age - 1 : n.age; if (a >= 2) return `${a} ans`; const m = Math.max(0, (+today().slice(0, 4) - +birth.slice(0, 4)) * 12 + +today().slice(5, 7) - +birth.slice(5, 7) - (today().slice(8) < birth.slice(8) ? 1 : 0)); return `${m} mois`; };

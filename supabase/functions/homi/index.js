@@ -20392,11 +20392,11 @@ function Frames(onframe, shared = false, onerror = null) {
     },
     own(x2) {
       owning = x2;
-      x2 && settle();
+      x2 && settle2();
     },
     pause() {
       paused = true;
-      settle();
+      settle2();
     },
     resume() {
       paused = false;
@@ -20408,7 +20408,7 @@ function Frames(onframe, shared = false, onerror = null) {
     owned.add(copy2);
     return copy2;
   }
-  function settle() {
+  function settle2() {
     if (!shared)
       return;
     data && at3 < data.length && !owned.has(data) && (data = own3(data.subarray(at3)), at3 = 0);
@@ -21225,7 +21225,7 @@ function Connection(ready2, options, events) {
   }
   function write(x2) {
     if (x2.kind === "local" && sent.length === 0)
-      return queueMicrotask(() => settle(x2));
+      return queueMicrotask(() => settle2(x2));
     const mark = out.length;
     let result;
     try {
@@ -21256,7 +21256,7 @@ function Connection(ready2, options, events) {
         x2.kind = "local";
         uncost(x2);
         x2.cost = void 0;
-        return sent.length === 0 ? queueMicrotask(() => settle(x2)) : sent.push(x2);
+        return sent.length === 0 ? queueMicrotask(() => settle2(x2)) : sent.push(x2);
       } else {
         x2.kind = "simple";
         x2.text = refused;
@@ -21366,7 +21366,7 @@ function Connection(ready2, options, events) {
     x2.open = false;
     x2.trace && traced3--;
     connection2.blocker === x2 && (connection2.blocker = null);
-    settle(x2);
+    settle2(x2);
     const next = sent[0];
     if (next && next.query) {
       next.query.active = true;
@@ -21770,9 +21770,9 @@ function Connection(ready2, options, events) {
     sent.concat(pending).forEach((x2) => x2.cancel && x2.cancel.resolve());
     sent.splice(0).forEach((x2) => {
       x2.stream && x2.stream.destroy(closed);
-      x2.own ? settle(x2) : failed2 ? settleError(x2, x2 === head ? failed2 : copy(failed2)) : settleError(x2, copy(closed));
+      x2.own ? settle2(x2) : failed2 ? settleError(x2, x2 === head ? failed2 : copy(failed2)) : settleError(x2, copy(closed));
     });
-    pending.splice(0).forEach((x2) => x2.own ? settle(x2) : settleError(x2, copy(closed)));
+    pending.splice(0).forEach((x2) => x2.own ? settle2(x2) : settleError(x2, copy(closed)));
     running.forEach((query2) => query2.settled || query2.reject(decorate(query2, copy(closed))));
     running.clear();
     open2.clear();
@@ -22009,10 +22009,10 @@ function Connection(ready2, options, events) {
     item.kind === "internal" && (rolling = false);
     status !== "I" && !rolling && !item.lease && !connection2.lease && options.max !== 1 && unsafe(item);
     connection2.blocker === item && (connection2.blocker = null);
-    settle(item);
+    settle2(item);
     item.entry && item.entry.owner === item && (item.entry.owner = null);
     while (sent.length && sent[0].kind === "local")
-      settle(sent.shift());
+      settle2(sent.shift());
     release();
     const next = sent[0];
     if (next && next.query) {
@@ -22022,7 +22022,7 @@ function Connection(ready2, options, events) {
     closing && idle() && terminate2();
     events.onready(connection2);
   }
-  function settle(x2) {
+  function settle2(x2) {
     answered(x2);
     settling(x2);
     x2.batch && answered(x2);
@@ -24406,7 +24406,7 @@ init_globales();
 init_globales();
 var REPEAT = [["none", "Une seule fois"], ["daily", "Tous les jours"], ["weekly", "Toutes les semaines"], ["biweekly", "Une semaine sur deux"], ["monthly", "Tous les mois"], ["quarterly", "Tous les trimestres"], ["yearly", "Tous les ans"]];
 var AISLES = ["Fruits et légumes", "Boulangerie", "Viandes et poissons", "Frais", "Épicerie", "Boissons", "Surgelés", "Hygiène", "Entretien", "Bébé", "Animaux", "Autre"];
-var SPEND = ["Alimentation", "Logement", "Énergie", "Transport", "Enfants et école", "Santé", "Loisirs", "Vêtements", "Abonnements", "Vacances", "Impôts", "Autre"];
+var SPEND = ["Alimentation", "Logement", "Énergie", "Transport", "Enfants et école", "Santé", "Loisirs", "Vêtements", "Abonnements", "Vacances", "Impôts", "Animaux", "Autre"];
 var opt = (a2) => a2.map((x2) => [x2, x2]);
 var f2 = (key2, label, type = "text", more = {}) => ({ key: key2, label, type, ...more });
 var req = { required: true };
@@ -24534,24 +24534,66 @@ var KINDS = {
     f2("note", "Note", "long")
   ] },
   vehicle: { name: "un véhicule", read: "all", write: "parents", fields: [
-    f2("title", "Véhicule", "text", req),
+    f2("title", "Nom ou modèle", "text", req),
+    f2("type", "Type", "select", { ...half, options: opt(["Voiture", "Moto", "Scooter", "Utilitaire", "Camping-car", "Vélo", "Autre"]) }),
     f2("plate", "Immatriculation", "text", half),
+    f2("fuel", "Énergie", "select", { ...half, options: [["", "Non précisée"], ...opt(["Essence", "Diesel", "Hybride", "Électrique", "GPL", "Autre"])] }),
     f2("km", "Kilométrage", "number", half),
     f2("inspection", "Contrôle technique avant le", "date", half),
     f2("insurance", "Assurance jusqu’au", "date", half),
     f2("service", "Prochaine révision", "date", half),
+    f2("serviceKm", "Ou révision à (km)", "number", half),
     f2("garage", "Garage", "text", half),
+    f2("garagePhone", "Téléphone du garage", "tel", half),
+    f2("insurer", "Assureur", "text", half),
+    f2("insurerPhone", "Téléphone d’assistance", "tel", half),
+    f2("tyres", "Taille des pneus", "text", half),
+    f2("pressure", "Pression des pneus", "text", half),
+    f2("first", "Mise en circulation", "date", half),
+    f2("file", "Carte grise (PDF ou photo)", "file"),
     f2("note", "Note", "long")
   ] },
   pet: { name: "un animal", read: "all", write: "parents", fields: [
     f2("title", "Nom", "text", req),
     f2("type", "Espèce", "text", half),
+    f2("breed", "Race", "text", half),
     f2("birth", "Naissance", "date", half),
     f2("vaccine", "Prochain vaccin", "date", half),
+    f2("deworm", "Prochain vermifuge", "date", half),
     f2("parasite", "Prochain antiparasitaire", "date", half),
     f2("vet", "Vétérinaire", "text", half),
+    f2("vetPhone", "Téléphone du vétérinaire", "tel", half),
+    f2("insurer", "Assurance santé", "text", half),
     f2("chip", "N° de puce", "text", half),
-    f2("food", "Alimentation"),
+    f2("food", "Alimentation (marque, quantité)"),
+    f2("file", "Carnet de santé (PDF ou photo)", "file"),
+    f2("note", "Note", "long")
+  ] },
+  // Carnets : une ligne notée met à jour la fiche (server/items.js, LOGS).
+  carlog: { name: "une ligne au carnet", read: "parents", write: "parents", hidden: [f2("vehicle", "", "text", req)], fields: [
+    f2("type", "Quoi", "select", { ...half, options: opt(["Plein", "Révision", "Vidange", "Pneus", "Freins", "Batterie", "Contrôle technique", "Assurance", "Réparation", "Nettoyage", "Autre"]) }),
+    f2("date", "Date", "date", { ...req, ...half }),
+    f2("title", "Détail (facultatif)"),
+    f2("km", "Kilométrage", "number", half),
+    f2("amount", "Montant (€)", "money", half),
+    f2("liters", "Litres", "number", { ...half, max: 1e3, when: (v2) => v2.type === "Plein" }),
+    f2("where", "Garage ou station", "text", half),
+    f2("next", "Prochaine fois le", "date", { ...half, when: (v2) => v2.type !== "Plein" }),
+    f2("nextKm", "Ou prochaine fois à (km)", "number", { ...half, when: (v2) => ["Révision", "Vidange"].includes(v2.type) }),
+    f2("budget", "Compter le montant dans le budget", "bool"),
+    f2("file", "Facture (PDF ou photo)", "file"),
+    f2("note", "Note", "long")
+  ] },
+  petlog: { name: "une ligne au carnet", read: "parents", write: "parents", hidden: [f2("pet", "", "text", req)], fields: [
+    f2("type", "Quoi", "select", { ...half, options: opt(["Visite vétérinaire", "Vaccin", "Vermifuge", "Antiparasitaire", "Traitement", "Poids", "Toilettage", "Alimentation", "Autre"]) }),
+    f2("date", "Date", "date", { ...req, ...half }),
+    f2("title", "Détail (facultatif)"),
+    f2("weight", "Poids (kg)", "number", { ...half, max: 2e3, when: (v2) => ["Poids", "Visite vétérinaire"].includes(v2.type) }),
+    f2("amount", "Montant (€)", "money", { ...half, when: (v2) => v2.type !== "Poids" }),
+    f2("where", "Chez qui", "text", { ...half, when: (v2) => v2.type !== "Poids" }),
+    f2("next", "Prochaine fois le", "date", half),
+    f2("budget", "Compter le montant dans le budget", "bool", { when: (v2) => v2.type !== "Poids" }),
+    f2("file", "Ordonnance ou facture", "file"),
     f2("note", "Note", "long")
   ] },
   trip: { name: "un voyage", read: "all", write: "parents", fields: [
@@ -24705,13 +24747,42 @@ async function follow(store, me2, kind, data) {
     else delete data.private;
   }
   if (kind === "list" && !isParent(me2)) delete data.private;
+  if (LOGS[kind] && !await store.get("SELECT 1 FROM items WHERE family=:fam AND kind=? AND id=?", LOGS[kind].of, data[LOGS[kind].of])) throw new Refus(404, "Cette fiche n’existe plus.");
   return data;
+}
+var LOGS = {
+  carlog: { of: "vehicle", due: { "Contrôle technique": "inspection", Révision: "service", Vidange: "service", Assurance: "insurance" } },
+  petlog: { of: "pet", due: { Vaccin: "vaccine", Vermifuge: "deworm", Antiparasitaire: "parasite" } }
+};
+async function settle(store, kind, log, id) {
+  const L2 = LOGS[kind];
+  if (!L2) return;
+  await store.tx(async (tx) => {
+    const ref = log[L2.of];
+    await tx.run("UPDATE items SET updated=? WHERE family=:fam AND id=?", Date.now(), ref);
+    const r2 = await tx.get("SELECT data FROM items WHERE family=:fam AND id=?", ref);
+    if (!r2) return;
+    const d4 = JSON.parse(r2.data), key2 = L2.due[log.type];
+    if (log.km > (d4.km || 0)) d4.km = log.km;
+    const others = key2 ? (await tx.all(`SELECT id, data FROM items WHERE family=:fam AND kind=? AND ${store.field(L2.of)}=?`, kind, ref)).filter((o3) => o3.id !== id).map((o3) => JSON.parse(o3.data)) : [];
+    if (key2 && !others.some((o3) => L2.due[o3.type] === key2 && o3.date > log.date)) {
+      const fresh = log.date >= addDays(today(), -60);
+      if (log.next && (fresh || !d4[key2] || log.next > d4[key2])) d4[key2] = log.next;
+      else if (!log.next && fresh && d4[key2] <= addDays(log.date, 60)) delete d4[key2];
+      if (key2 === "service") {
+        if (log.nextKm && (fresh || !d4.serviceKm || log.nextKm > d4.serviceKm)) d4.serviceKm = log.nextKm;
+        else if (!log.nextKm && fresh && log.km && d4.serviceKm <= log.km + 3e3) delete d4.serviceKm;
+      }
+    }
+    await tx.run("UPDATE items SET data=? WHERE family=:fam AND id=?", JSON.stringify(d4), ref);
+  });
 }
 async function createItem(store, me2, kind, input) {
   if (!Object.hasOwn(KINDS, kind)) throw new Refus(404, "Rubrique inconnue.");
   mustWrite(me2, kind);
   const data = await follow(store, me2, kind, await validate(store, kind, input)), id = newId(), now2 = Date.now();
   await store.run("INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)", id, kind, JSON.stringify(data), me2.id, now2, now2);
+  await settle(store, kind, data, id);
   return { ...data, id, kind };
 }
 var find = async (store, id) => {
@@ -24736,6 +24807,7 @@ async function updateItem(store, me2, id, input) {
       await store.run("UPDATE items SET data=?, updated=? WHERE family=:fam AND id=?", JSON.stringify(d4), Date.now(), e.id);
     }
   }
+  await settle(store, r2.kind, data, id);
   return { ...data, id, kind: r2.kind };
 }
 async function deleteItem(store, me2, id) {
@@ -24743,6 +24815,7 @@ async function deleteItem(store, me2, id) {
   if (r2.kind === "note" && !isParent(me2) && r2.author !== me2.id) throw new Refus(403, "Ce mot a été écrit par quelqu’un d’autre.");
   await store.run("DELETE FROM items WHERE family=:fam AND id=?", id);
   if (r2.kind === "trip") await store.run(`DELETE FROM items WHERE family=:fam AND kind IN('pack','step') AND ${store.field("trip")}=?`, id);
+  for (const [k2, l2] of Object.entries(LOGS)) if (r2.kind === l2.of) await store.run(`DELETE FROM items WHERE family=:fam AND kind=? AND ${store.field(l2.of)}=?`, k2, id);
   if (r2.kind === "list") await store.run(`DELETE FROM items WHERE family=:fam AND kind='entry' AND ${store.field("list")}=?`, id);
   if (r2.kind === "routine") await store.run(`DELETE FROM items WHERE family=:fam AND kind='check' AND ${store.field("routine")}=?`, id);
 }

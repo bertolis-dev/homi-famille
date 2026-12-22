@@ -2,7 +2,7 @@
 // read : all | parents | own (l'enfant ne voit que ce qui le concerne) ; write : all | parents
 const REPEAT = [['none', 'Une seule fois'], ['daily', 'Tous les jours'], ['weekly', 'Toutes les semaines'], ['biweekly', 'Une semaine sur deux'], ['monthly', 'Tous les mois'], ['quarterly', 'Tous les trimestres'], ['yearly', 'Tous les ans']];
 export const AISLES = ['Fruits et légumes', 'Boulangerie', 'Viandes et poissons', 'Frais', 'Épicerie', 'Boissons', 'Surgelés', 'Hygiène', 'Entretien', 'Bébé', 'Animaux', 'Autre'];
-export const SPEND = ['Alimentation', 'Logement', 'Énergie', 'Transport', 'Enfants et école', 'Santé', 'Loisirs', 'Vêtements', 'Abonnements', 'Vacances', 'Impôts', 'Autre'];
+export const SPEND = ['Alimentation', 'Logement', 'Énergie', 'Transport', 'Enfants et école', 'Santé', 'Loisirs', 'Vêtements', 'Abonnements', 'Vacances', 'Impôts', 'Animaux', 'Autre'];
 const opt = (a) => a.map((x) => [x, x]);
 const f = (key, label, type = 'text', more = {}) => ({ key, label, type, ...more });
 const req = { required: true };
@@ -63,13 +63,28 @@ export const KINDS = {
     f('title', 'Nom', 'text', req), f('type', 'Rôle', 'select', { options: opt(['Médecin', 'École', 'Garde', 'Famille', 'Voisin', 'Artisan', 'Activité', 'Urgence', 'Autre']) }),
     f('phone', 'Téléphone', 'tel', half), f('email', 'E-mail', 'email', half), f('address', 'Adresse'), f('note', 'Note', 'long')] },
   vehicle: { name: 'un véhicule', read: 'all', write: 'parents', fields: [
-    f('title', 'Véhicule', 'text', req), f('plate', 'Immatriculation', 'text', half), f('km', 'Kilométrage', 'number', half),
+    f('title', 'Nom ou modèle', 'text', req), f('type', 'Type', 'select', { ...half, options: opt(['Voiture', 'Moto', 'Scooter', 'Utilitaire', 'Camping-car', 'Vélo', 'Autre']) }),
+    f('plate', 'Immatriculation', 'text', half), f('fuel', 'Énergie', 'select', { ...half, options: [['', 'Non précisée'], ...opt(['Essence', 'Diesel', 'Hybride', 'Électrique', 'GPL', 'Autre'])] }), f('km', 'Kilométrage', 'number', half),
     f('inspection', 'Contrôle technique avant le', 'date', half), f('insurance', 'Assurance jusqu’au', 'date', half),
-    f('service', 'Prochaine révision', 'date', half), f('garage', 'Garage', 'text', half), f('note', 'Note', 'long')] },
+    f('service', 'Prochaine révision', 'date', half), f('serviceKm', 'Ou révision à (km)', 'number', half),
+    f('garage', 'Garage', 'text', half), f('garagePhone', 'Téléphone du garage', 'tel', half), f('insurer', 'Assureur', 'text', half), f('insurerPhone', 'Téléphone d’assistance', 'tel', half),
+    f('tyres', 'Taille des pneus', 'text', half), f('pressure', 'Pression des pneus', 'text', half), f('first', 'Mise en circulation', 'date', half),
+    f('file', 'Carte grise (PDF ou photo)', 'file'), f('note', 'Note', 'long')] },
   pet: { name: 'un animal', read: 'all', write: 'parents', fields: [
-    f('title', 'Nom', 'text', req), f('type', 'Espèce', 'text', half), f('birth', 'Naissance', 'date', half),
-    f('vaccine', 'Prochain vaccin', 'date', half), f('parasite', 'Prochain antiparasitaire', 'date', half), f('vet', 'Vétérinaire', 'text', half), f('chip', 'N° de puce', 'text', half),
-    f('food', 'Alimentation'), f('note', 'Note', 'long')] },
+    f('title', 'Nom', 'text', req), f('type', 'Espèce', 'text', half), f('breed', 'Race', 'text', half), f('birth', 'Naissance', 'date', half),
+    f('vaccine', 'Prochain vaccin', 'date', half), f('deworm', 'Prochain vermifuge', 'date', half), f('parasite', 'Prochain antiparasitaire', 'date', half),
+    f('vet', 'Vétérinaire', 'text', half), f('vetPhone', 'Téléphone du vétérinaire', 'tel', half), f('insurer', 'Assurance santé', 'text', half), f('chip', 'N° de puce', 'text', half),
+    f('food', 'Alimentation (marque, quantité)'), f('file', 'Carnet de santé (PDF ou photo)', 'file'), f('note', 'Note', 'long')] },
+  // Carnets : une ligne notée met à jour la fiche (server/items.js, LOGS).
+  carlog: { name: 'une ligne au carnet', read: 'parents', write: 'parents', hidden: [f('vehicle', '', 'text', req)], fields: [
+    f('type', 'Quoi', 'select', { ...half, options: opt(['Plein', 'Révision', 'Vidange', 'Pneus', 'Freins', 'Batterie', 'Contrôle technique', 'Assurance', 'Réparation', 'Nettoyage', 'Autre']) }), f('date', 'Date', 'date', { ...req, ...half }),
+    f('title', 'Détail (facultatif)'), f('km', 'Kilométrage', 'number', half), f('amount', 'Montant (€)', 'money', half), f('liters', 'Litres', 'number', { ...half, max: 1000, when: (v) => v.type === 'Plein' }), f('where', 'Garage ou station', 'text', half),
+    f('next', 'Prochaine fois le', 'date', { ...half, when: (v) => v.type !== 'Plein' }), f('nextKm', 'Ou prochaine fois à (km)', 'number', { ...half, when: (v) => ['Révision', 'Vidange'].includes(v.type) }),
+    f('budget', 'Compter le montant dans le budget', 'bool'), f('file', 'Facture (PDF ou photo)', 'file'), f('note', 'Note', 'long')] },
+  petlog: { name: 'une ligne au carnet', read: 'parents', write: 'parents', hidden: [f('pet', '', 'text', req)], fields: [
+    f('type', 'Quoi', 'select', { ...half, options: opt(['Visite vétérinaire', 'Vaccin', 'Vermifuge', 'Antiparasitaire', 'Traitement', 'Poids', 'Toilettage', 'Alimentation', 'Autre']) }), f('date', 'Date', 'date', { ...req, ...half }),
+    f('title', 'Détail (facultatif)'), f('weight', 'Poids (kg)', 'number', { ...half, max: 2000, when: (v) => ['Poids', 'Visite vétérinaire'].includes(v.type) }), f('amount', 'Montant (€)', 'money', { ...half, when: (v) => v.type !== 'Poids' }), f('where', 'Chez qui', 'text', { ...half, when: (v) => v.type !== 'Poids' }),
+    f('next', 'Prochaine fois le', 'date', half), f('budget', 'Compter le montant dans le budget', 'bool', { when: (v) => v.type !== 'Poids' }), f('file', 'Ordonnance ou facture', 'file'), f('note', 'Note', 'long')] },
   trip: { name: 'un voyage', read: 'all', write: 'parents', fields: [
     f('title', 'Destination', 'text', req), f('date', 'Départ', 'date', { ...req, ...half }), f('end', 'Retour', 'date', { ...req, ...half }),
     f('members', 'Voyageurs', 'members'), f('place', 'Hébergement'), f('note', 'Réservations, numéros utiles', 'long')] },

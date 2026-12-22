@@ -4,6 +4,7 @@ import { KINDS, optionLabel } from './schema.js';
 import { today } from './dates.js';
 const P = {
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', sos: 'M12 4l9 16H3zM12 10v4M12 17h.01', paper: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', phone: 'M8 3h8v18H8zM11 18h2', gift: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-5 0-5-4-3-4s3 4 3 4c0 0 1-4 3-4s2 4-3 4', chart: 'M4 19h16M5 15l5-5 3 3 6-7',
+  car: 'M3 17v-5l2.500-5.500h13L21 12v5zM3 12h18M6 17v2M18 17v2M7 14.500h1M16 14.500h1', paw: 'M12 12c-3 0-5.500 3-5.500 5.500 0 2.500 3 2.500 5.500 1.500 2.500 1 5.500 1 5.500-1.500C17.500 15 15 12 12 12zM5 9.500v1.500M9.500 5v2M14.500 5v2M19 9.500v1.500',
   gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM8 14.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z', out: 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4',
   note: 'M5 4h14v10l-6 6H5zM13 20v-6h6M8 8h8M8 12h4', bell: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4', star: 'M12 4l2.500 5 5.500.8-4 3.900 1 5.500-5-2.700-5 2.700 1-5.500-4-3.900 5.500-.8z',
   home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6', tasks: 'M4 6l2 2 3-4M4 14l2 2 3-4M13 6h7M13 14h7M13 20h7', cart: 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01',
@@ -20,7 +21,7 @@ export const Swatches = ({ value, set }) => html`<div class="swatches">${['Bleu'
 export const Empty = ({ children, icon, title, action }) => icon ? html`<div class="blank"><${Icon} n=${icon} /><h2>${title}</h2><p class="soft">${children}</p>${action}</div>` : html`<p class="empty">${children}</p>`;
 export const Seg = ({ value, set, options, label }) => html`<div class="seg" role="group" aria-label=${label}>${options.map(([v, t, c]) => html`<button key=${v} type="button" class=${c ? `dot ${c}` : ''} aria-pressed=${String(v === value)} onClick=${(e) => { set(v); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' }); }}>${t}</button>`)}</div>`;
 export const Panel = ({ title, icon, action, children }) => html`<section class="panel"><header><h2>${icon && html`<${Icon} n=${icon} />`}${title}</h2>${action}</header>${children}</section>`;
-const HERE = { agenda: 'agenda', ecole: 'school', taches: 'tasks', courses: 'cart', repas: 'meal', listes: 'list', budget: 'money', maison: 'house', voyages: 'trip', famille: 'family', parametres: 'gear' };
+const HERE = { agenda: 'agenda', ecole: 'school', taches: 'tasks', courses: 'cart', repas: 'meal', listes: 'list', budget: 'money', maison: 'house', voiture: 'car', animaux: 'paw', voyages: 'trip', famille: 'family', parametres: 'gear' };
 export const Head = ({ title, step, unit, children }) => html`<div class="head"><${Icon} n=${HERE[location.hash.split('/')[1]] || 'home'} /><h1>${title}</h1>${step && html`<${Step} step=${step} unit=${unit} />`}${children && html`<div class="row acts">${children}</div>`}</div>`;
 export const Step = ({ step, unit }) => html`<div class="step"><button class="icon" aria-label=${`${unit} : reculer`} onClick=${() => step(-1)}><${Icon} n="left" /></button><button class="icon" aria-label=${`${unit} : avancer`} onClick=${() => step(1)}><${Icon} n="right" /></button></div>`;
 export const Add = ({ onClick, children = 'Ajouter' }) => html`<button class="btn main" onClick=${onClick}><${Icon} n="plus" /><span>${children}</span></button>`;
@@ -56,7 +57,7 @@ function FileInput({ f, v, set }) {
   return html`<label class="f"><span>${f.label}</span><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange=${send} />${busy ? html`<span class="small soft">Envoi…</span>` : v ? html`<span class="small ok">Fichier joint</span>` : null}</label>`;
 }
 // Leur suppression efface aussi ce qu'ils contiennent : on ne propose pas de les remettre.
-const WHOLE = ['trip', 'routine', 'list'];
+const WHOLE = ['trip', 'routine', 'list', 'vehicle', 'pet'];
 export function ItemForm({ kind, item, preset, after }) {
   const K = KINDS[kind], start = {};
   for (const f of K.fields) { const v = item?.[f.key] ?? preset?.[f.key]; start[f.key] = v !== undefined ? (f.type === 'money' ? String(v / 100).replace('.', ',') : v) : f.type === 'select' ? f.options[0][0] : f.type === 'member' && f.required ? S.members[0]?.id : undefined; }

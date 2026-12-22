@@ -208,3 +208,7 @@ dialog:not([open]){display:none}dialog.simple[open]{display:block;position:fixed
 .face{overflow:hidden}.top>*{flex-shrink:0}.oops{max-width:32rem}
 .list>li>.who{flex:0 1 auto;min-width:0;max-width:42%}.list>li>.row.wrap{min-width:0}.who{min-width:0;max-width:100%;overflow-wrap:anywhere}
 @media(max-width:760px){.list .who{white-space:normal}.person-card{flex-wrap:wrap}.person-card .grow{flex:1 1 9rem;min-width:0}.person-card b{overflow-wrap:anywhere}body{overflow-x:hidden}}
+.alert.calm{background:var(--tint)}
+.i-car{--a:#5b7488}.i-paw{--a:#a9694c}
+[data-theme=sombre] .i-car{--a:#a5bccd}[data-theme=sombre] .i-paw{--a:#dfa88f}
+.sheet{display:grid;gap:14px}.sheet .big small{font-size:1rem}.facts{display:grid;gap:10px;margin:0}.facts dd{margin:0;overflow-wrap:anywhere}
