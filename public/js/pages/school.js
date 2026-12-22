@@ -31,7 +31,7 @@ function Relay({ back }) {
   return html`<div class="stack"><p>École Directe n’accepte pas les serveurs en ligne. Un ordinateur de la maison lit donc les notes et les envoie à HOMI. Vos codes École Directe ne quittent pas cet ordinateur.</p>
     <ol class="how"><li>Envoyez-vous le lien, ouvrez-le sur un ordinateur Windows et installez <b>HOMI Relais</b>.</li><li>Créez un code ici et recopiez-le dans le programme.</li><li>Entrez vos codes École Directe dans le programme, jamais ici.</li></ol>
     ${code ? html`<div class="guess"><p class="small soft">Code à recopier, valable quinze minutes</p><p class="big num">${code}</p></div>` : html`<p class="small soft">À faire une seule fois par famille. Les notes se mettent à jour quand l’ordinateur est allumé.</p>`}
-    <div class="acts">${back}<button class="btn" onClick=${sendPc}>Envoyer le lien</button><button class="btn main" disabled=${busy} onClick=${async () => { setBusy(true); const r = await act(() => api('POST', 'school/relais')); setBusy(false); if (r) setCode(r.code); }}>${code ? 'Nouveau code' : 'Créer un code'}</button></div></div>`;
+    <div class="acts row wrap">${back}<button class="btn" onClick=${sendPc}>Envoyer le lien</button><button class="btn main" disabled=${busy} onClick=${async () => { setBusy(true); const r = await act(() => api('POST', 'school/relais')); setBusy(false); if (r) setCode(r.code); }}>${code ? 'Nouveau code' : 'Créer un code'}</button></div></div>`;
 }
 function Connect({ start, account }) {
   const [step, setStep] = useState(start || ''), [v, setV] = useState({ as: 'parent' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(null), [qr, setQr] = useState(''), [show, setShow] = useState(false);
