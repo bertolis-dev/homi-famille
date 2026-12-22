@@ -1,6 +1,6 @@
 import { html, render, Component, useState, useEffect } from '../vendor/preact.js';
 import { API } from './config.js';
-import { S, useStore, api, loadState, start, openDialog, closeDialog, isParent } from './store.js';
+import { S, useStore, api, loadState, start, openDialog, closeDialog } from './store.js';
 import { command } from './chercher.js';
 import { Icon, Dialog, Logo } from './ui.js';
 import { Home } from './pages/home.js';
@@ -19,10 +19,9 @@ import { Profile } from './profil.js';
 import { Gate, Hello, Recovery, Brand } from './pages/entree.js';
 import { Party, partyOnce } from './fete.js';
 const NAV = [['', 'Accueil', 'home', Home], ['agenda', 'Agenda', 'agenda', Agenda], ['ecole', 'École', 'school', School], ['taches', 'Tâches', 'tasks', Tasks], ['courses', 'Courses', 'cart', Shopping], ['repas', 'Repas', 'meal', Meals], ['listes', 'Listes', 'list', Lists], ['budget', 'Budget', 'money', Budget], ['maison', 'Maison', 'house', House], ['contacts', 'Contacts', 'contacts', Contacts], ['voiture', 'Voiture', 'car', Cars], ['animaux', 'Animaux', 'paw', Pets], ['voyages', 'Voyages', 'trip', Trips], ['famille', 'Famille', 'family', Family], ['parametres', 'Paramètres', 'gear', Settings]];
-const label = (n) => (n[0] === 'budget' && !isParent() ? 'Argent de poche' : n[1]);
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
-const link = (n, cur) => html`<a key=${n[0]} href=${`#/${n[0]}`} aria-current=${cur === n[0] ? 'page' : undefined}><${Icon} n=${n[2]} /><span>${label(n)}</span></a>`;
-function More() { return html`<nav class="tiles" aria-label="Autres rubriques">${NAV.filter((n) => !['', 'agenda', 'ecole', 'courses'].includes(n[0])).map((n) => html`<button key=${n[0]} onClick=${() => { closeDialog(); location.hash = `#/${n[0]}`; }}><${Icon} n=${n[2]} />${label(n)}</button>`)}</nav>`; }
+const link = (n, cur) => html`<a key=${n[0]} href=${`#/${n[0]}`} aria-current=${cur === n[0] ? 'page' : undefined}><${Icon} n=${n[2]} /><span>${n[1]}</span></a>`;
+function More() { return html`<nav class="tiles" aria-label="Autres rubriques">${NAV.filter((n) => !['', 'agenda', 'ecole', 'courses'].includes(n[0])).map((n) => html`<button key=${n[0]} onClick=${() => { closeDialog(); location.hash = `#/${n[0]}`; }}><${Icon} n=${n[2]} />${n[1]}</button>`)}</nav>`; }
 addEventListener('keydown', (e) => {
   const typing = e.target.closest?.('input,textarea,select,[contenteditable]');
   if (S.me && !S.dialog && !S.recovery && !S.hello && ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing))) { e.preventDefault(); command(); }
@@ -39,7 +38,7 @@ function App() {
   const n = NAV.find((x) => x[0] === r[0]) || NAV[0];
   const mine = S.me && S.members?.find((m) => m.id === S.me.id)?.color;
   useEffect(() => { if (Number.isInteger(mine)) window.homiTheme?.tint(mine); }, [mine]);
-  useEffect(() => { document.title = S.me ? `${label(n)} · HOMI` : 'HOMI'; });
+  useEffect(() => { document.title = S.me ? `${n[1]} · HOMI` : 'HOMI'; });
   useEffect(() => { if (S.ready && S.me && !S.recovery && !S.hello && !S.dialog) partyOnce(); });
   if (!S.ready) return S.failed ? html`<main><p role="alert">${S.failed}</p><button class="btn" onClick=${loadState}>Réessayer</button></main>` : html`<div class="boot" role="status"><${Logo} size=${56} /><b>HOMI</b><span class="soft">${late ? 'Encore un instant, HOMI se réveille.' : 'Ouverture…'}</span></div>`;
   const Toast = S.toast && !S.dialog && html`<div class="toast" role="status">${S.toast}${S.undo && html`<button onClick=${() => { const { run } = S.undo; S.toast = S.undo = null; run(); }}>${S.undo.label}</button>`}</div>`;

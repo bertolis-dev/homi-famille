@@ -24429,7 +24429,7 @@ var KINDS = {
   task: {
     name: "une tâche",
     read: "all",
-    write: "parents",
+    write: "all",
     fields: [
       f2("title", "À faire", "text", req),
       f2("member", "Attribuée à", "member", { empty: "À qui peut" }),
@@ -24443,7 +24443,7 @@ var KINDS = {
     hidden: [f2("done", "", "bool"), f2("doneAt", "", "date")]
   },
   taskdone: { name: "", read: "all", write: "none", fields: [f2("task", "", "text"), f2("member", "", "member"), f2("points", "", "number"), f2("date", "", "date"), f2("title", "")] },
-  routine: { name: "une étape de routine", read: "all", write: "parents", fields: [
+  routine: { name: "une étape de routine", read: "all", write: "all", fields: [
     f2("title", "Étape", "text", req),
     f2("member", "Enfant", "member", req),
     f2("moment", "Moment", "select", { options: opt(["Matin", "Retour d’école", "Soir"]) })
@@ -24480,14 +24480,14 @@ var KINDS = {
     f2("spot", "Emplacement", "select", { ...half, options: opt(["Placards", "Réfrigérateur", "Congélateur", "Cave", "Salle de bains", "Garage"]) }),
     f2("expires", "À consommer avant", "date", half)
   ] },
-  expense: { name: "une dépense", read: "parents", write: "parents", fields: [
+  expense: { name: "une dépense", read: "all", write: "all", fields: [
     f2("title", "Dépense", "text", req),
     f2("amount", "Montant (€)", "money", { ...req, ...half }),
     f2("date", "Date", "date", { ...req, ...half }),
     f2("category", "Catégorie", "select", { ...half, options: opt(SPEND) }),
     f2("by", "Payée par", "member", { ...half, empty: "Non précisé" })
   ] },
-  bill: { name: "une dépense régulière", read: "parents", write: "parents", fields: [
+  bill: { name: "une dépense régulière", read: "all", write: "all", fields: [
     f2("title", "Nom", "text", req),
     f2("amount", "Montant (€)", "money", { ...req, ...half }),
     f2("repeat", "Fréquence", "select", { ...half, options: REPEAT.slice(4) }),
@@ -24496,18 +24496,18 @@ var KINDS = {
     f2("end", "Fin d’engagement", "date"),
     f2("note", "Note", "long")
   ] },
-  budget: { name: "un budget", read: "parents", write: "parents", fields: [
+  budget: { name: "un budget", read: "all", write: "all", fields: [
     f2("category", "Catégorie", "select", { ...half, options: opt(SPEND) }),
     f2("amount", "Par mois (€)", "money", { ...req, ...half })
   ] },
-  pocket: { name: "un mouvement", read: "own", write: "parents", fields: [
+  pocket: { name: "un mouvement", read: "all", write: "all", fields: [
     f2("member", "Enfant", "member", req),
     f2("title", "Motif", "text", req),
     f2("amount", "Montant (€)", "money", { ...req, ...half }),
     f2("date", "Date", "date", { ...req, ...half }),
     f2("way", "Sens", "select", { options: [["in", "Reçu"], ["out", "Dépensé"]] })
   ] },
-  paper: { name: "un document", read: "parents", write: "parents", fields: [
+  paper: { name: "un document", read: "all", write: "all", fields: [
     f2("title", "Document", "text", req),
     f2("type", "Type", "select", { ...half, options: opt(["Identité", "Assurance", "Contrat", "Facture", "Garantie", "Impôts", "Banque", "École", "Santé", "Logement", "Autre"]) }),
     f2("member", "Concerne", "member", { ...half, empty: "Toute la famille" }),
@@ -24516,7 +24516,7 @@ var KINDS = {
     f2("file", "Fichier (PDF ou photo)", "file"),
     f2("note", "Note", "long")
   ] },
-  health: { name: "une info santé", read: "own", write: "parents", fields: [
+  health: { name: "une info santé", read: "all", write: "all", fields: [
     f2("title", "Intitulé", "text", req),
     f2("member", "Pour", "member", { ...req, ...half }),
     f2("type", "Type", "select", { ...half, options: opt(["Vaccin", "Allergie", "Traitement", "Consultation", "Ordonnance", "Mesure", "Autre"]) }),
@@ -24525,7 +24525,7 @@ var KINDS = {
     f2("file", "Fichier", "file"),
     f2("note", "Note", "long")
   ] },
-  contact: { name: "un contact", read: "all", write: "parents", fields: [
+  contact: { name: "un contact", read: "all", write: "all", fields: [
     f2("title", "Nom", "text", req),
     f2("job", "Métier", "text", half),
     f2("type", "Catégorie", "select", { ...half, options: opt(["Médecin", "École", "Garde", "Famille", "Voisin", "Artisan", "Activité", "Commerce", "Administration", "Urgence", "Autre"]) }),
@@ -24538,7 +24538,7 @@ var KINDS = {
     f2("favorite", "Garder en haut de la liste", "bool"),
     f2("note", "Note", "long")
   ] },
-  vehicle: { name: "un véhicule", read: "all", write: "parents", fields: [
+  vehicle: { name: "un véhicule", read: "all", write: "all", fields: [
     f2("title", "Nom ou modèle", "text", req),
     f2("type", "Type", "select", { ...half, options: opt(["Voiture", "Moto", "Scooter", "Utilitaire", "Camping-car", "Vélo", "Autre"]) }),
     f2("plate", "Immatriculation", "text", half),
@@ -24558,7 +24558,7 @@ var KINDS = {
     f2("file", "Carte grise (PDF ou photo)", "file"),
     f2("note", "Note", "long")
   ] },
-  pet: { name: "un animal", read: "all", write: "parents", fields: [
+  pet: { name: "un animal", read: "all", write: "all", fields: [
     f2("title", "Nom", "text", req),
     f2("type", "Espèce", "text", half),
     f2("breed", "Race", "text", half),
@@ -24575,7 +24575,7 @@ var KINDS = {
     f2("note", "Note", "long")
   ] },
   // Carnets : une ligne notée met à jour la fiche (server/items.js, LOGS).
-  carlog: { name: "une ligne au carnet", read: "parents", write: "parents", hidden: [f2("vehicle", "", "text", req)], fields: [
+  carlog: { name: "une ligne au carnet", read: "all", write: "all", hidden: [f2("vehicle", "", "text", req)], fields: [
     f2("type", "Quoi", "select", { ...half, options: opt(["Plein", "Révision", "Vidange", "Pneus", "Freins", "Batterie", "Contrôle technique", "Assurance", "Réparation", "Nettoyage", "Autre"]) }),
     f2("date", "Date", "date", { ...req, ...half }),
     f2("title", "Détail (facultatif)"),
@@ -24589,7 +24589,7 @@ var KINDS = {
     f2("file", "Facture (PDF ou photo)", "file"),
     f2("note", "Note", "long")
   ] },
-  petlog: { name: "une ligne au carnet", read: "parents", write: "parents", hidden: [f2("pet", "", "text", req)], fields: [
+  petlog: { name: "une ligne au carnet", read: "all", write: "all", hidden: [f2("pet", "", "text", req)], fields: [
     f2("type", "Quoi", "select", { ...half, options: opt(["Visite vétérinaire", "Vaccin", "Vermifuge", "Antiparasitaire", "Traitement", "Poids", "Toilettage", "Alimentation", "Autre"]) }),
     f2("date", "Date", "date", { ...req, ...half }),
     f2("title", "Détail (facultatif)"),
@@ -24601,7 +24601,7 @@ var KINDS = {
     f2("file", "Ordonnance ou facture", "file"),
     f2("note", "Note", "long")
   ] },
-  trip: { name: "un voyage", read: "all", write: "parents", fields: [
+  trip: { name: "un voyage", read: "all", write: "all", fields: [
     f2("title", "Destination", "text", req),
     f2("date", "Départ", "date", { ...req, ...half }),
     f2("end", "Retour", "date", { ...req, ...half }),
@@ -24617,8 +24617,8 @@ var KINDS = {
   ], hidden: [f2("trip", "", "text", req)] },
   pack: { name: "un objet", read: "all", write: "all", fields: [f2("title", "Objet", "text", req), f2("member", "Pour", "member")], hidden: [f2("trip", "", "text", req), f2("done", "", "bool")] },
   usual: { name: "un article habituel", read: "all", write: "all", fields: [f2("title", "Article", "text", req), f2("qty", "Quantité", "text", half), f2("aisle", "Rayon", "select", { ...half, options: opt(AISLES) })] },
-  reward: { name: "une récompense", read: "all", write: "parents", fields: [f2("title", "Récompense", "text", req), f2("points", "Coût en points", "number", { ...req, max: 1e4 })] },
-  spent: { name: "un échange", read: "all", write: "parents", fields: [f2("member", "Enfant", "member", req), f2("title", "Récompense", "text", req), f2("points", "Points", "number", { ...req, ...half, max: 1e4 }), f2("date", "Date", "date", { ...req, ...half })] },
+  reward: { name: "une récompense", read: "all", write: "all", fields: [f2("title", "Récompense", "text", req), f2("points", "Coût en points", "number", { ...req, max: 1e4 })] },
+  spent: { name: "un échange", read: "all", write: "all", fields: [f2("member", "Enfant", "member", req), f2("title", "Récompense", "text", req), f2("points", "Points", "number", { ...req, ...half, max: 1e4 }), f2("date", "Date", "date", { ...req, ...half })] },
   // « private » : réservé aux parents. Les lignes d'une liste suivent leur liste (server/items.js).
   list: { name: "une liste", read: "all", write: "all", fields: [f2("title", "Nom de la liste", "text", req), f2("private", "Visible par les parents seulement", "bool")] },
   entry: { name: "une ligne", read: "all", write: "all", fields: [f2("title", "Texte", "text", req), f2("note", "Note", "long")], hidden: [f2("list", "", "text", req), f2("done", "", "bool"), f2("private", "", "bool")] },
@@ -24734,14 +24734,13 @@ async function validate(store, kind, input, before = {}) {
 }
 var isParent = (me2) => me2.role === "parent";
 var canRead = (me2, kind, data) => {
-  const r2 = KINDS[kind]?.read;
   if (data.private && !isParent(me2)) return false;
-  return r2 === "all" || r2 && isParent(me2) || r2 === "own" && data.member === me2.id;
+  return KINDS[kind]?.read === "all";
 };
-var canWrite = (me2, kind) => KINDS[kind]?.write === "all" || KINDS[kind]?.write === "parents" && isParent(me2);
+var canWrite = (kind) => KINDS[kind]?.write === "all";
 var view2 = (r2) => ({ ...JSON.parse(r2.data), id: r2.id, kind: r2.kind, author: r2.author, created: r2.created });
-var mustWrite = (me2, kind) => {
-  if (!canWrite(me2, kind)) throw new Refus(403, "Seuls les parents peuvent modifier cette rubrique.");
+var mustWrite = (kind) => {
+  if (!canWrite(kind)) throw new Refus(403, "Cette rubrique ne se modifie pas directement.");
 };
 var listItems = async (store, me2) => (await store.all("SELECT * FROM items WHERE family=:fam ORDER BY created")).map(view2).filter((i) => canRead(me2, i.kind, i));
 async function follow(store, me2, kind, data) {
@@ -24784,7 +24783,7 @@ async function settle(store, kind, log, id) {
 }
 async function createItem(store, me2, kind, input) {
   if (!Object.hasOwn(KINDS, kind)) throw new Refus(404, "Rubrique inconnue.");
-  mustWrite(me2, kind);
+  mustWrite(kind);
   const data = await follow(store, me2, kind, await validate(store, kind, input)), id = newId(), now2 = Date.now();
   await store.run("INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)", id, kind, JSON.stringify(data), me2.id, now2, now2);
   await settle(store, kind, data, id);
@@ -24797,7 +24796,7 @@ var find = async (store, id) => {
 };
 var reach = async (store, me2, id) => {
   const r2 = await find(store, id);
-  mustWrite(me2, r2.kind);
+  mustWrite(r2.kind);
   if (!canRead(me2, r2.kind, JSON.parse(r2.data))) throw new Refus(404, "Cet élément a déjà été supprimé.");
   return r2;
 };
@@ -24817,7 +24816,6 @@ async function updateItem(store, me2, id, input) {
 }
 async function deleteItem(store, me2, id) {
   const r2 = await reach(store, me2, id);
-  if (r2.kind === "note" && !isParent(me2) && r2.author !== me2.id) throw new Refus(403, "Ce mot a été écrit par quelqu’un d’autre.");
   await store.run("DELETE FROM items WHERE family=:fam AND id=?", id);
   if (r2.kind === "trip") await store.run(`DELETE FROM items WHERE family=:fam AND kind IN('pack','step') AND ${store.field("trip")}=?`, id);
   for (const [k2, l2] of Object.entries(LOGS)) if (r2.kind === l2.of) await store.run(`DELETE FROM items WHERE family=:fam AND kind=? AND ${store.field(l2.of)}=?`, k2, id);
@@ -30839,9 +30837,9 @@ function schoolService(base, notify, extra = {}, defer = () => {
     };
     await Promise.all([next(), next(), next(), next()]);
   };
-  async function snapshot(store, me2) {
-    const parent = me2.role === "parent", marks = await store.all("SELECT student, hw, done FROM homework_done WHERE family=:fam");
-    const students = (await store.all("SELECT * FROM students WHERE family=:fam ORDER BY name")).filter((s) => parent || s.member === me2.id).map((s) => {
+  async function snapshot(store) {
+    const marks = await store.all("SELECT student, hw, done FROM homework_done WHERE family=:fam");
+    const students = (await store.all("SELECT * FROM students WHERE family=:fam ORDER BY name")).map((s) => {
       const done3 = Object.fromEntries(marks.filter((r2) => r2.student === s.id).map((r2) => [r2.hw, !!r2.done]));
       const d4 = s.data ? JSON.parse(s.data) : null;
       d4?.homework?.forEach((h2) => {
@@ -30849,11 +30847,11 @@ function schoolService(base, notify, extra = {}, defer = () => {
       });
       return { id: s.id, account: s.account, name: s.name, class: s.class, school: s.school, member: s.member, data: d4 };
     });
-    const ids2 = new Set(students.map((s) => s.id)), accounts = await store.all("SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts WHERE family=:fam");
+    const accounts = await store.all("SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts WHERE family=:fam");
     return {
       students,
-      news: (await store.all("SELECT * FROM news WHERE family=:fam ORDER BY id DESC LIMIT 200")).filter((n3) => ids2.has(n3.student)).slice(0, 40),
-      accounts: parent ? accounts.map(({ busy_until: b2, ...a2 }) => ({ ...a2, busy: (b2 || 0) > Date.now() })) : [],
+      news: (await store.all("SELECT * FROM news WHERE family=:fam ORDER BY id DESC LIMIT 200")).slice(0, 40),
+      accounts: accounts.map(({ busy_until: b2, ...a2 }) => ({ ...a2, busy: (b2 || 0) > Date.now() })),
       lastSync: accounts.reduce((m2, a2) => Math.max(m2, a2.last_sync || 0), 0) || null
     };
   }
@@ -31290,16 +31288,18 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       return {};
     }],
     ["POST", /^\/api\/members$/, async ({ me: me2, store, notify: notify2 }, req2) => {
-      parents(me2);
-      const m2 = await memberFields(await json2(req2));
+      const b2 = await json2(req2);
+      if (me2.role !== "parent") b2.role = "enfant";
+      const m2 = await memberFields(b2);
       if (Number((await store.get("SELECT COUNT(*) AS n FROM members WHERE family=:fam")).n) >= MAX_MEMBERS) throw new Refus(400, "Une famille compte 20 membres au plus.");
       await store.run("INSERT INTO members(family,id,name,role,color,birth,login,pass,created) VALUES(:fam,?,?,?,?,?,?,?,?)", newId(), m2.name, m2.role, m2.color, m2.birth, m2.login, m2.pass, (/* @__PURE__ */ new Date()).toISOString());
       await notify2("state");
       return {};
     }],
     ["PATCH", /^\/api\/members\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
-      parents(me2);
-      const old = await findMember(store, id), m2 = await memberFields(await json2(req2), old);
+      const old = await findMember(store, id), b2 = await json2(req2);
+      if (me2.role !== "parent") Object.assign(b2, { role: old.role, login: old.login, password: void 0 });
+      const m2 = await memberFields(b2, old);
       if (m2.role !== "parent" || !m2.login) await oneParentLeft(store, id);
       await store.run("UPDATE members SET name=?, role=?, color=?, birth=?, login=?, pass=? WHERE family=:fam AND id=?", m2.name, m2.role, m2.color, m2.birth, m2.login, m2.pass, id);
       if (m2.pass !== old.pass && id !== me2.id) await base.run("DELETE FROM sessions WHERE member=?", id);
@@ -31316,13 +31316,12 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       return {};
     }],
     ["PATCH", /^\/api\/family$/, async ({ me: me2, store, notify: notify2 }, req2) => {
-      parents(me2);
       const b2 = await json2(req2);
       await store.run("UPDATE families SET name=?, zone=? WHERE id=:fam", str(b2.name, "Nom de la famille", 60), ["A", "B", "C"].includes(b2.zone) ? b2.zone : null);
       await notify2("state");
       return {};
     }],
-    // Chacun, enfant compris, règle sa couleur et son mot de passe ; le reste du profil revient aux parents.
+    // Chacun, enfant compris, règle sa couleur et son mot de passe ; rôle et accès reviennent aux parents.
     ["PATCH", /^\/api\/me$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       const b2 = await json2(req2);
       if (b2.color !== void 0) {
@@ -31340,7 +31339,6 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     }],
     // Nouveau code de secours pour soi ; l'ancien cesse de fonctionner.
     ["POST", /^\/api\/recovery$/, async ({ me: me2, store, notify: notify2 }, req2) => {
-      parents(me2);
       const b2 = await json2(req2);
       await confirmed(me2, b2.password);
       const recovery = newRecovery();
@@ -31393,9 +31391,8 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     }],
     // Adresse personnelle de l'agenda, à donner au téléphone. Elle change avec le mot de passe, ce qui coupe l'ancienne.
     ["POST", /^\/api\/calendrier$/, ({ me: me2 }) => ({ path: `calendrier/${me2.id}/${calKey(me2)}.ics` })],
-    ["GET", /^\/api\/school$/, ({ me: me2, store }) => school.snapshot(store, me2)],
+    ["GET", /^\/api\/school$/, ({ store }) => school.snapshot(store)],
     ["POST", /^\/api\/school\/connect$/, async ({ me: me2, store, notify: notify2 }, req2) => {
-      parents(me2);
       const b2 = await json2(req2);
       let secret, label;
       if (b2.provider === "ecoledirecte") {
@@ -31421,7 +31418,6 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       return school.connect(store, me2.id, b2.provider, secret, label, b2.account || void 0);
     }],
     ["POST", /^\/api\/school\/answer$/, async ({ me: me2, store, notify: notify2 }, req2) => {
-      parents(me2);
       const b2 = await json2(req2);
       return school.answer(store, me2.id, String(b2.flow), b2.answer);
     }],
@@ -31431,13 +31427,11 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       return {};
     }],
     ["DELETE", /^\/api\/school\/accounts\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
-      parents(me2);
       await store.run("DELETE FROM school_accounts WHERE family=:fam AND id=?", id);
       await notify2("school");
       return {};
     }],
     ["PATCH", /^\/api\/school\/students\/([\w-]+)$/, async ({ me: me2, store, notify: notify2 }, req2, [id]) => {
-      parents(me2);
       const b2 = await json2(req2);
       if (b2.member) await findMember(store, b2.member);
       await store.run("UPDATE students SET member=? WHERE family=:fam AND id=?", b2.member || null, id);
@@ -31446,7 +31440,7 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     }],
     ["POST", /^\/api\/school\/homework$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       const b2 = await json2(req2), s = await store.get("SELECT * FROM students WHERE family=:fam AND id=?", String(b2.student));
-      if (!s || me2.role !== "parent" && s.member !== me2.id) throw new Refus(404, "Devoir introuvable.");
+      if (!s) throw new Refus(404, "Devoir introuvable.");
       await store.run("INSERT INTO homework_done(family,student,hw,done) VALUES(:fam,?,?,?) ON CONFLICT(student,hw) DO UPDATE SET done=excluded.done", s.id, String(b2.id).slice(0, 80), b2.done ? 1 : 0);
       await notify2("school");
       return {};

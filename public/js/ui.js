@@ -74,7 +74,7 @@ export function ItemForm({ kind, item, preset, after }) {
     ${err && html`<p class="bad" role="alert">${err}</p>`}
     <div class="acts">${item && html`<button type="button" class="btn danger" onClick=${del}>${sure ? 'Confirmer la suppression' : 'Supprimer'}</button>`}<button class="btn main" disabled=${busy}>${item ? 'Enregistrer' : 'Ajouter'}</button></div></form>`;
 }
-export const canEdit = (kind) => KINDS[kind].write === 'all' || S.me.role === 'parent';
+export const canEdit = (kind) => KINDS[kind].write === 'all';
 export const addItem = (kind, preset, after) => openDialog(`Ajouter ${KINDS[kind].name}`, () => html`<${ItemForm} kind=${kind} preset=${preset} after=${after} />`);
 export const editItem = (item, after) => canEdit(item.kind) ? openDialog(`Modifier ${KINDS[item.kind].name}`, () => html`<${ItemForm} kind=${item.kind} item=${item} after=${after} />`) : openDialog(item.title, () => html`<${Details} item=${item} />`);
 export function Details({ item }) {

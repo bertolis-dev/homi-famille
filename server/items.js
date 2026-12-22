@@ -34,13 +34,12 @@ export async function validate(store, kind, input, before = {}) {
 }
 const isParent = (me) => me.role === 'parent';
 export const canRead = (me, kind, data) => {
-  const r = KINDS[kind]?.read;
   if (data.private && !isParent(me)) return false;
-  return r === 'all' || (r && isParent(me)) || (r === 'own' && data.member === me.id);
+  return KINDS[kind]?.read === 'all';
 };
-const canWrite = (me, kind) => KINDS[kind]?.write === 'all' || (KINDS[kind]?.write === 'parents' && isParent(me));
+const canWrite = (kind) => KINDS[kind]?.write === 'all';
 const view = (r) => ({ ...JSON.parse(r.data), id: r.id, kind: r.kind, author: r.author, created: r.created });
-const mustWrite = (me, kind) => { if (!canWrite(me, kind)) throw new Refus(403, 'Seuls les parents peuvent modifier cette rubrique.'); };
+const mustWrite = (kind) => { if (!canWrite(kind)) throw new Refus(403, 'Cette rubrique ne se modifie pas directement.'); };
 
 export const listItems = async (store, me) => (await store.all('SELECT * FROM items WHERE family=:fam ORDER BY created')).map(view).filter((i) => canRead(me, i.kind, i));
 // Une ligne prend la confidentialité de sa liste ; un enfant ne peut ni viser ni créer une liste réservée aux parents.
@@ -74,7 +73,7 @@ async function settle(store, kind, log, id) {
 }
 export async function createItem(store, me, kind, input) {
   if (!Object.hasOwn(KINDS, kind)) throw new Refus(404, 'Rubrique inconnue.');
-  mustWrite(me, kind);
+  mustWrite(kind);
   const data = await follow(store, me, kind, await validate(store, kind, input)), id = newId(), now = Date.now();
   await store.run('INSERT INTO items(family,id,kind,data,author,created,updated) VALUES(:fam,?,?,?,?,?,?)', id, kind, JSON.stringify(data), me.id, now, now);
   await settle(store, kind, data, id);
@@ -82,7 +81,7 @@ export async function createItem(store, me, kind, input) {
 }
 const find = async (store, id) => { const r = await store.get('SELECT * FROM items WHERE family=:fam AND id=?', id); if (!r) throw new Refus(404, 'Cet élément a déjà été supprimé.'); return r; };
 // On ne modifie que ce qu'on a le droit de voir.
-const reach = async (store, me, id) => { const r = await find(store, id); mustWrite(me, r.kind); if (!canRead(me, r.kind, JSON.parse(r.data))) throw new Refus(404, 'Cet élément a déjà été supprimé.'); return r; };
+const reach = async (store, me, id) => { const r = await find(store, id); mustWrite(r.kind); if (!canRead(me, r.kind, JSON.parse(r.data))) throw new Refus(404, 'Cet élément a déjà été supprimé.'); return r; };
 export async function updateItem(store, me, id, input) {
   const r = await reach(store, me, id);
   const data = await follow(store, me, r.kind, await validate(store, r.kind, input, JSON.parse(r.data)));
@@ -93,7 +92,6 @@ export async function updateItem(store, me, id, input) {
 }
 export async function deleteItem(store, me, id) {
   const r = await reach(store, me, id);
-  if (r.kind === 'note' && !isParent(me) && r.author !== me.id) throw new Refus(403, 'Ce mot a été écrit par quelqu’un d’autre.');
   await store.run('DELETE FROM items WHERE family=:fam AND id=?', id);
   if (r.kind === 'trip') await store.run(`DELETE FROM items WHERE family=:fam AND kind IN('pack','step') AND ${store.field('trip')}=?`, id);
   for (const [k, l] of Object.entries(LOGS)) if (r.kind === l.of) await store.run(`DELETE FROM items WHERE family=:fam AND kind=? AND ${store.field(l.of)}=?`, k, id);

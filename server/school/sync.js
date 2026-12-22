@@ -106,18 +106,18 @@ export function schoolService(base, notify, extra = {}, defer = () => {}) {
     await Promise.all([next(), next(), next(), next()]);
   };
 
-  async function snapshot(store, me) {
-    const parent = me.role === 'parent', marks = await store.all('SELECT student, hw, done FROM homework_done WHERE family=:fam');
-    const students = (await store.all('SELECT * FROM students WHERE family=:fam ORDER BY name')).filter((s) => parent || s.member === me.id).map((s) => {
+  async function snapshot(store) {
+    const marks = await store.all('SELECT student, hw, done FROM homework_done WHERE family=:fam');
+    const students = (await store.all('SELECT * FROM students WHERE family=:fam ORDER BY name')).map((s) => {
       const done = Object.fromEntries(marks.filter((r) => r.student === s.id).map((r) => [r.hw, !!r.done]));
       const d = s.data ? JSON.parse(s.data) : null;
       d?.homework?.forEach((h) => { h.done = done[h.id] ?? h.done; });
       return { id: s.id, account: s.account, name: s.name, class: s.class, school: s.school, member: s.member, data: d };
     });
-    const ids = new Set(students.map((s) => s.id)), accounts = await store.all('SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts WHERE family=:fam');
+    const accounts = await store.all('SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts WHERE family=:fam');
     return {
-      students, news: (await store.all('SELECT * FROM news WHERE family=:fam ORDER BY id DESC LIMIT 200')).filter((n) => ids.has(n.student)).slice(0, 40),
-      accounts: parent ? accounts.map(({ busy_until: b, ...a }) => ({ ...a, busy: (b || 0) > Date.now() })) : [],
+      students, news: (await store.all('SELECT * FROM news WHERE family=:fam ORDER BY id DESC LIMIT 200')).slice(0, 40),
+      accounts: accounts.map(({ busy_until: b, ...a }) => ({ ...a, busy: (b || 0) > Date.now() })),
       lastSync: accounts.reduce((m, a) => Math.max(m, a.last_sync || 0), 0) || null,
     };
   }

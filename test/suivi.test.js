@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { start, client, sqlite, pglite, fam } from './outils.js';
 import { today, addDays, addMonths } from '../public/js/dates.js';
 
-for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test(`Carnets (${where}) : la fiche suit, les enfants ne voient pas les frais`, async (t) => {
+for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test(`Carnets (${where}) : la fiche suit, les enfants aussi peuvent le tenir`, async (t) => {
   const { base } = await start(t, make), mum = client(base), zoe = client(base), now = today();
   await mum('POST', 'setup', fam); await mum('POST', 'members', { name: 'Zoé', role: 'enfant', birth: '2012-02-29', color: 2, login: 'zoe', password: 'motdepasse-zoe' }); await zoe('POST', 'login', { login: 'zoe', password: 'motdepasse-zoe' });
   const items = async (who = mum) => (await who('GET', 'items')).j, all = async (who) => { const r = await items(who); return Array.isArray(r) ? r : r.items; };
@@ -17,7 +17,7 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   await mum('PATCH', `items/${rev.id}`, { next: addMonths(now, 12), nextKm: 65000 }); v = await read(car); assert.equal(v.service, addMonths(now, 12)); assert.equal(v.serviceKm, 65000);
   await mum('POST', 'items/petlog', { pet, type: 'Vaccin', date: now, next: addMonths(now, 12) }); assert.equal((await read(pet)).vaccine, addMonths(now, 12));
   assert.equal((await mum('POST', 'items/carlog', { vehicle: 'absent', type: 'Plein', date: now })).s, 404);
-  assert.equal((await zoe('POST', 'items/carlog', { vehicle: car, type: 'Plein', date: now })).s, 403);
-  const seen = await all(zoe); assert.ok(seen.some((i) => i.id === car)); assert.ok(!seen.some((i) => ['carlog', 'petlog'].includes(i.kind)));
+  assert.equal((await zoe('POST', 'items/carlog', { vehicle: car, type: 'Plein', date: now })).s, 200);
+  const seen = await all(zoe); assert.ok(seen.some((i) => i.id === car)); assert.ok(seen.some((i) => i.kind === 'petlog'));
   await mum('DELETE', `items/${car}`); const rest = await all(); assert.ok(!rest.some((i) => i.kind === 'carlog')); assert.equal(rest.filter((i) => i.kind === 'petlog').length, 1);
 });

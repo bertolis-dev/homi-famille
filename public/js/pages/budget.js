@@ -1,5 +1,5 @@
 import { html, useState } from '../../vendor/preact.js';
-import { S, of, spendings, money, fmt, cap, kids, isParent, member } from '../store.js';
+import { S, of, spendings, money, fmt, cap, kids, } from '../store.js';
 import { Head, Add, Empty, Panel, Who, addItem, editItem } from '../ui.js';
 import { SPEND, optionLabel } from '../schema.js';
 import { Bars } from '../charts.js';
@@ -7,11 +7,10 @@ import { today, addMonths, addDays, occurrencesBetween } from '../dates.js';
 const PER = { monthly: 1, quarterly: 3, yearly: 12 };
 function Pocket({ k }) {
   const l = of('pocket').filter((p) => p.member === k.id).sort((a, b) => (a.date < b.date ? 1 : -1)), sum = l.reduce((a, p) => a + (p.way === 'out' ? -p.amount : p.amount), 0);
-  return html`<${Panel} title=${`Argent de poche de ${k.name}`} action=${isParent() && html`<button class="link" onClick=${() => addItem('pocket', { member: k.id, date: today() })}>Ajouter</button>`}><p class="big num">${money(sum)}</p>${l.length > 0 && html`<ul class="list" style="margin-top:10px">${l.slice(0, 6).map((p) => html`<li key=${p.id}><button class="open" onClick=${() => editItem(p)}><b>${p.title}</b><div class="small soft">${fmt.short(p.date)}</div></button><span class="num">${p.way === 'out' ? '−' : '+'} ${money(p.amount)}</span></li>`)}</ul>`}<//>`;
+  return html`<${Panel} title=${`Argent de poche de ${k.name}`} action=${html`<button class="link" onClick=${() => addItem('pocket', { member: k.id, date: today() })}>Ajouter</button>`}><p class="big num">${money(sum)}</p>${l.length > 0 && html`<ul class="list" style="margin-top:10px">${l.slice(0, 6).map((p) => html`<li key=${p.id}><button class="open" onClick=${() => editItem(p)}><b>${p.title}</b><div class="small soft">${fmt.short(p.date)}</div></button><span class="num">${p.way === 'out' ? '−' : '+'} ${money(p.amount)}</span></li>`)}</ul>`}<//>`;
 }
 export function Budget() {
   const [m, setM] = useState(`${today().slice(0, 8)}01`), end = addDays(addMonths(m, 1), -1);
-  if (!isParent()) return html`<${Head} title="Argent de poche" /><${Pocket} k=${member(S.me.id)} />`;
   const bills = of('bill').flatMap((b) => occurrencesBetween(b.date, b.repeat, m, end, b.end).map((d) => ({ ...b, on: d }))).sort((a, b) => (a.on < b.on ? -1 : 1));
   const exp = spendings().filter((e) => e.date >= m && e.date <= end).sort((a, b) => (a.date < b.date ? 1 : -1)), sum = (l) => l.reduce((a, x) => a + x.amount, 0);
   const cats = SPEND.map((c) => ({ c, spent: sum([...exp, ...bills].filter((e) => e.category === c)), b: of('budget').find((b) => b.category === c) })).filter((x) => x.spent || x.b);

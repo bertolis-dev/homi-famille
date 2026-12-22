@@ -39,8 +39,9 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
 
   await mum('POST', 'items/expense', { title: 'Loyer', amount: 90000, date: today() });
   await mum('POST', 'items/health', { title: 'Vaccin Max', member: M }); await mum('POST', 'items/health', { title: 'Vaccin Zoé', member: Z });
-  const seen = (await zoe('GET', 'items')).j.map((i) => i.title); assert.deepEqual(seen, ['Vaccin Zoé']);
-  for (const k of ['expense', 'task', 'health', 'paper', 'taskdone']) assert.equal((await zoe('POST', `items/${k}`, { title: 'x', member: Z, date: today(), amount: 1 })).s, 403, k);
+  const seen = (await zoe('GET', 'items')).j.map((i) => i.title); assert.deepEqual(seen, ['Loyer', 'Vaccin Max', 'Vaccin Zoé']); // les enfants voient et font tout
+  for (const k of ['expense', 'task', 'health', 'paper', 'contact', 'trip', 'reward']) { const r = await zoe('POST', `items/${k}`, { title: 'x', member: Z, date: today(), end: today(), amount: 1, points: 1 }); assert.equal(r.s, 200, k); assert.equal((await zoe('DELETE', `items/${r.j.id}`)).s, 200, k); }
+  assert.equal((await zoe('POST', 'items/taskdone', { title: 'x', member: Z, points: 99 })).s, 403);
   // Listes : celle des parents reste invisible, ses lignes aussi, et un enfant ne peut pas y toucher.
   const L = (await mum('POST', 'items/list', { title: 'Cadeaux', private: true })).j, E = (await mum('POST', 'items/entry', { list: L.id, title: 'Vélo' })).j, F = (await zoe('POST', 'items/list', { title: 'Films', private: true })).j;
   assert.equal(E.private, true); assert.ok(!F.private); const both = async () => (await zoe('GET', 'items')).j.map((i) => i.title).filter((x) => ['Cadeaux', 'Vélo', 'Films'].includes(x)).sort();
@@ -54,7 +55,12 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   assert.equal(cal.s, 200); assert.match(cal.x.toString(), /BEGIN:VCALENDAR[\s\S]*Anniversaire de Max/); assert.doesNotMatch(cal.x.toString(), /Loyer/);
   assert.equal((await nobody('GET', path.replace(/.\.ics$/, (m) => (m[0] === 'A' ? 'B' : 'A') + '.ics'))).s, 404); assert.equal((await nobody('GET', path.replace(Z, M))).s, 404); assert.equal((await nobody('POST', 'calendrier')).s, 401);
   assert.equal((await zoe('POST', 'items/constructor', {})).s, 404);
-  assert.equal((await zoe('POST', 'members', { name: 'Y', role: 'parent', birth: BORN })).s, 403);
+  // Un enfant ajoute et corrige un membre, sans jamais toucher aux rôles ni aux accès.
+  assert.equal((await zoe('POST', 'members', { name: 'Y', role: 'parent', birth: BORN })).s, 200); const Y = (await mum('GET', 'state')).j.members.find((m) => m.name === 'Y'); assert.equal(Y.role, 'enfant');
+  assert.equal((await zoe('PATCH', `members/${ms[0].id}`, { name: 'Anna', role: 'enfant', birth: BORN, login: 'vol', password: 'nouveau-mot-de-passe' })).s, 200); const A = (await mum('GET', 'state')).j.members.find((m) => m.id === ms[0].id); assert.deepEqual([A.name, A.role, A.login], ['Anna', 'parent', 'ana']);
+  assert.equal((await client(base)('POST', 'login', { login: 'ana', password: fam.password })).s, 200);
+  assert.equal((await zoe('PATCH', `members/${Z}`, { name: 'Zoé', role: 'parent', birth: '2012-02-29', color: 2 })).s, 200); assert.equal((await zoe('GET', 'state')).j.me.role, 'enfant');
+  assert.equal((await zoe('DELETE', `members/${Y.id}`)).s, 403); assert.equal((await zoe('POST', 'backup', { password: 'motdepasse-long' })).s, 403); assert.equal((await mum('DELETE', `members/${Y.id}`)).s, 200);
   assert.equal((await mum('PATCH', `members/${ms[0].id}`, { name: 'Ana', role: 'enfant', birth: BORN, login: 'ana' })).s, 400);
   assert.equal((await mum('POST', 'items/event', { title: 'x', date: '2026-13-01' })).s, 400);
   assert.equal((await mum('POST', 'items/expense', { title: 'x', date: today(), amount: -5 })).s, 400);
@@ -66,19 +72,17 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
 
   const pdf = Buffer.from('%PDF-contenu-prive'), up = await mum('POST', 'files', pdf, { 'Content-Type': 'application/pdf', 'X-Nom': 'pi%C3%A8ce.pdf' });
   await mum('POST', 'items/paper', { title: 'Passeport', file: up.j.id });
-  const { url } = (await mum('POST', `files/${up.j.id}`)).j; assert.deepEqual((await nobody('GET', url)).x, pdf); assert.equal((await zoe('POST', `files/${up.j.id}`)).s, 404);
+  const { url } = (await mum('POST', `files/${up.j.id}`)).j; assert.deepEqual((await nobody('GET', url)).x, pdf); assert.equal((await zoe('POST', `files/${up.j.id}`)).s, 200); assert.equal((await nobody('POST', `files/${up.j.id}`)).s, 401);
   assert.equal((await mum('GET', `files/${up.j.id}`)).s, 404); assert.equal((await nobody('GET', url.replace(/e=\d+/, `e=${Date.now() + 9e9}`))).s, 404);
   assert.ok(!(await raw(up.j.id)).includes('contenu-prive'));
   assert.equal((await mum('POST', 'files', Buffer.from('<script>'), { 'Content-Type': 'text/html' })).s, 415);
 
-  assert.equal((await zoe('POST', 'school/connect', { provider: 'demo' })).s, 403);
-  assert.equal((await mum('POST', 'school/connect', { provider: 'demo' })).s, 200); await new Promise((r) => setTimeout(r, 100));
+  assert.equal((await zoe('POST', 'school/connect', { provider: 'demo' })).s, 200); await new Promise((r) => setTimeout(r, 100));
   const all = (await mum('GET', 'school')).j, hers = (await zoe('GET', 'school')).j;
-  assert.equal(all.students.length, 2); assert.deepEqual(hers.students.map((s) => s.name), ['Zoé Durand']); assert.deepEqual(hers.accounts, []);
+  assert.equal(all.students.length, 2); assert.equal(hers.students.length, 2); assert.equal(hers.accounts.length, 1);
   assert.ok(!JSON.stringify(all).includes('tres-secret')); assert.ok(!(await app.store.get('SELECT secret FROM school_accounts')).secret.includes('tres-secret'));
   const max = all.students.find((s) => s.name.startsWith('Max'));
-  assert.equal((await zoe('POST', 'school/homework', { student: max.id, id: 'h', done: true })).s, 404);
-  await zoe('POST', 'school/homework', { student: hers.students[0].id, id: 'h', done: true }); assert.equal((await zoe('GET', 'school')).j.students[0].data.homework[0].done, true);
+  await zoe('POST', 'school/homework', { student: max.id, id: 'h', done: true }); assert.equal((await zoe('GET', 'school')).j.students.find((s) => s.id === max.id).data.homework[0].done, true);
 
   const before = (await mum('GET', 'rev')).j.items; await mum('POST', 'items/shopping', { title: 'Lait', done: true }); await mum('POST', 'items/shopping', { title: 'Pain' }); await mum('POST', 'shopping/clear');
   assert.equal((await mum('GET', 'rev')).j.items, before + 3); assert.deepEqual((await mum('GET', 'items')).j.filter((i) => i.kind === 'shopping').map((i) => i.title), ['Pain']);

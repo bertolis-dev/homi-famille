@@ -44,12 +44,14 @@ function Day({ day }) {
 }
 export function Home() {
   const [shift, setShift] = useState(0), t = today(), day = addDays(t, shift);
+  // À l'accueil, un enfant voit d'abord ce qui le concerne ; le reste est dans les rubriques.
+  const own = !isParent() && S.school.students.filter((s) => s.member === S.me.id), pupils = own && own.length ? own : S.school.students;
   const mine = (x) => isParent() || !x.member || x.member === S.me.id;
   const tasks = of('task').filter((x) => !x.done && (!x.due || x.due <= t) && mine(x)).sort((a, b) => (b.priority || 0) - (a.priority || 0) || ((a.due || '9') < (b.due || '9') ? -1 : 1));
   const limit = addDays(t, 3);
-  const hw = S.school.students.flatMap((s) => (s.data?.homework || []).filter((h) => !h.done && h.due >= t && h.due <= limit).map((h) => ({ ...h, s }))).sort((a, b) => (a.due < b.due ? -1 : 1));
+  const hw = pupils.flatMap((s) => (s.data?.homework || []).filter((h) => !h.done && h.due >= t && h.due <= limit).map((h) => ({ ...h, s }))).sort((a, b) => (a.due < b.due ? -1 : 1));
   const meals = of('meal').filter((m) => m.date === t), shop = of('shopping').filter((i) => !i.done), dl = deadlines(45).slice(0, 6);
-  const notes = of('note').sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || b.created - a.created).slice(0, 5), news = S.school.news.slice(0, 5);
+  const notes = of('note').sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || b.created - a.created).slice(0, 5), news = S.school.news.filter((n) => pupils.some((s) => s.id === n.student)).slice(0, 5);
   const hol = holidays(+day.slice(0, 4))[day], vac = S.vac.find((v) => v.start <= day && v.end >= day);
   const routineKids = (isParent() ? kids() : [member(S.me.id)]).filter((k) => k && of('routine').some((r) => r.member === k.id));
   const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event'), day, day).length;

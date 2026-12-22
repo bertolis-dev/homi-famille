@@ -119,6 +119,8 @@ export function createApi(base, { providers, online = false, many = online, poll
     // Appelé toutes les quinze minutes par la base Supabase.
     'POST /api/tick': async (req) => { if (!online || !same(req.headers.get('x-tick') || '', base.sign('tick'))) throw new Refus(403, 'Demande refusée.'); await sweep(); const p = school.tick().catch(() => {}); if (defer) defer(p); else await p; return {}; },
   };
+  // Les enfants font tout comme les parents, sauf ce qui peut bloquer quelqu'un ou tout effacer :
+  // rôle et accès des membres, retrait d'un membre, sauvegarde, suppression de la famille.
   const parents = (me) => { if (me.role !== 'parent') throw new Refus(403, 'Cette action est réservée aux parents.'); };
   const findMember = async (store, id) => { const m = await store.get('SELECT * FROM members WHERE family=:fam AND id=?', id); if (!m) throw new Refus(404, 'Membre introuvable.'); return m; };
   const oneParentLeft = async (store, id) => { if (!(await store.get(`SELECT 1 FROM members WHERE family=:fam AND role='parent' AND login IS NOT NULL AND id<>?`, id))) throw new Refus(400, 'Il faut garder au moins un parent avec un identifiant.'); };
@@ -135,17 +137,18 @@ export function createApi(base, { providers, online = false, many = online, poll
     ['DELETE', /^\/api\/items\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { await deleteItem(store, me, id); await notify('items'); return {}; }],
     ['POST', /^\/api\/tasks\/([\w-]+)\/toggle$/, async ({ me, store, notify }, req, [id]) => { await toggleTask(store, me, id); await notify('items'); return {}; }],
     ['POST', /^\/api\/shopping\/clear$/, async ({ store, notify }) => { for (const i of await store.all(`SELECT id, data FROM items WHERE family=:fam AND kind='shopping'`)) if (JSON.parse(i.data).done) await store.run('DELETE FROM items WHERE family=:fam AND id=?', i.id); await notify('items'); return {}; }],
-    ['POST', /^\/api\/members$/, async ({ me, store, notify }, req) => { parents(me); const m = await memberFields(await json(req)); if (Number((await store.get('SELECT COUNT(*) AS n FROM members WHERE family=:fam')).n) >= MAX_MEMBERS) throw new Refus(400, 'Une famille compte 20 membres au plus.'); await store.run('INSERT INTO members(family,id,name,role,color,birth,login,pass,created) VALUES(:fam,?,?,?,?,?,?,?,?)', newId(), m.name, m.role, m.color, m.birth, m.login, m.pass, new Date().toISOString()); await notify('state'); return {}; }],
+    ['POST', /^\/api\/members$/, async ({ me, store, notify }, req) => { const b = await json(req); if (me.role !== 'parent') b.role = 'enfant'; const m = await memberFields(b); if (Number((await store.get('SELECT COUNT(*) AS n FROM members WHERE family=:fam')).n) >= MAX_MEMBERS) throw new Refus(400, 'Une famille compte 20 membres au plus.'); await store.run('INSERT INTO members(family,id,name,role,color,birth,login,pass,created) VALUES(:fam,?,?,?,?,?,?,?,?)', newId(), m.name, m.role, m.color, m.birth, m.login, m.pass, new Date().toISOString()); await notify('state'); return {}; }],
     ['PATCH', /^\/api\/members\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => {
-      parents(me); const old = await findMember(store, id), m = await memberFields(await json(req), old);
+      const old = await findMember(store, id), b = await json(req); if (me.role !== 'parent') Object.assign(b, { role: old.role, login: old.login, password: undefined });
+      const m = await memberFields(b, old);
       if (m.role !== 'parent' || !m.login) await oneParentLeft(store, id);
       await store.run('UPDATE members SET name=?, role=?, color=?, birth=?, login=?, pass=? WHERE family=:fam AND id=?', m.name, m.role, m.color, m.birth, m.login, m.pass, id);
       if (m.pass !== old.pass && id !== me.id) await base.run('DELETE FROM sessions WHERE member=?', id);
       await notify('state'); return {};
     }],
     ['DELETE', /^\/api\/members\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); await findMember(store, id); await oneParentLeft(store, id); if (id === me.id) throw new Refus(400, 'Vous ne pouvez pas retirer votre propre compte.'); await store.run('DELETE FROM members WHERE family=:fam AND id=?', id); await notify('state'); return {}; }],
-    ['PATCH', /^\/api\/family$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); await store.run('UPDATE families SET name=?, zone=? WHERE id=:fam', str(b.name, 'Nom de la famille', 60), ['A', 'B', 'C'].includes(b.zone) ? b.zone : null); await notify('state'); return {}; }],
-    // Chacun, enfant compris, règle sa couleur et son mot de passe ; le reste du profil revient aux parents.
+    ['PATCH', /^\/api\/family$/, async ({ me, store, notify }, req) => { const b = await json(req); await store.run('UPDATE families SET name=?, zone=? WHERE id=:fam', str(b.name, 'Nom de la famille', 60), ['A', 'B', 'C'].includes(b.zone) ? b.zone : null); await notify('state'); return {}; }],
+    // Chacun, enfant compris, règle sa couleur et son mot de passe ; rôle et accès reviennent aux parents.
     ['PATCH', /^\/api\/me$/, async ({ me, store, notify }, req) => {
       const b = await json(req);
       if (b.color !== undefined) { if (!Number.isInteger(b.color) || b.color < 0 || b.color > 5) throw new Refus(400, 'Couleur inconnue.'); await store.run('UPDATE members SET color=? WHERE family=:fam AND id=?', b.color, me.id); }
@@ -153,7 +156,7 @@ export function createApi(base, { providers, online = false, many = online, poll
       await notify('state'); return {};
     }],
     // Nouveau code de secours pour soi ; l'ancien cesse de fonctionner.
-    ['POST', /^\/api\/recovery$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); await confirmed(me, b.password); const recovery = auth.newRecovery(); await store.run('UPDATE members SET recovery=? WHERE family=:fam AND id=?', auth.recoveryHash(recovery), me.id); await notify('state'); return { recovery }; }],
+    ['POST', /^\/api\/recovery$/, async ({ me, store, notify }, req) => { const b = await json(req); await confirmed(me, b.password); const recovery = auth.newRecovery(); await store.run('UPDATE members SET recovery=? WHERE family=:fam AND id=?', auth.recoveryHash(recovery), me.id); await notify('state'); return { recovery }; }],
     // Suppression définitive de la famille : la base efface en cascade tout ce qui lui appartient.
     ['POST', /^\/api\/family\/delete$/, async ({ me, store }, req) => {
       parents(me); const b = await json(req); await confirmed(me, b.password);
@@ -184,9 +187,9 @@ export function createApi(base, { providers, online = false, many = online, poll
     }],
     // Adresse personnelle de l'agenda, à donner au téléphone. Elle change avec le mot de passe, ce qui coupe l'ancienne.
     ['POST', /^\/api\/calendrier$/, ({ me }) => ({ path: `calendrier/${me.id}/${calKey(me)}.ics` })],
-    ['GET', /^\/api\/school$/, ({ me, store }) => school.snapshot(store, me)],
+    ['GET', /^\/api\/school$/, ({ store }) => school.snapshot(store)],
     ['POST', /^\/api\/school\/connect$/, async ({ me, store, notify }, req) => {
-      parents(me); const b = await json(req); let secret, label;
+      const b = await json(req); let secret, label;
       if (b.provider === 'ecoledirecte') { secret = { username: str(b.username, 'Identifiant', 120), password: str(b.password, 'Mot de passe', 200) }; label = 'École Directe'; }
       else if (b.provider === 'pronote' && b.qr) {
         let qr; try { qr = JSON.parse(b.qr); } catch {}
@@ -198,13 +201,13 @@ export function createApi(base, { providers, online = false, many = online, poll
       else throw new Refus(400, 'Service scolaire inconnu.');
       return school.connect(store, me.id, b.provider, secret, label, b.account || undefined);
     }],
-    ['POST', /^\/api\/school\/answer$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); return school.answer(store, me.id, String(b.flow), b.answer); }],
+    ['POST', /^\/api\/school\/answer$/, async ({ me, store, notify }, req) => { const b = await json(req); return school.answer(store, me.id, String(b.flow), b.answer); }],
     ['POST', /^\/api\/school\/sync$/, async ({ me, store, notify }, req) => { const b = await json(req); await school.refresh(store, b.force ? 60e3 : 10 * 60e3); return {}; }],
-    ['DELETE', /^\/api\/school\/accounts\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); await store.run('DELETE FROM school_accounts WHERE family=:fam AND id=?', id); await notify('school'); return {}; }],
-    ['PATCH', /^\/api\/school\/students\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); const b = await json(req); if (b.member) await findMember(store, b.member); await store.run('UPDATE students SET member=? WHERE family=:fam AND id=?', b.member || null, id); await notify('school'); return {}; }],
+    ['DELETE', /^\/api\/school\/accounts\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { await store.run('DELETE FROM school_accounts WHERE family=:fam AND id=?', id); await notify('school'); return {}; }],
+    ['PATCH', /^\/api\/school\/students\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { const b = await json(req); if (b.member) await findMember(store, b.member); await store.run('UPDATE students SET member=? WHERE family=:fam AND id=?', b.member || null, id); await notify('school'); return {}; }],
     ['POST', /^\/api\/school\/homework$/, async ({ me, store, notify }, req) => {
       const b = await json(req), s = await store.get('SELECT * FROM students WHERE family=:fam AND id=?', String(b.student));
-      if (!s || (me.role !== 'parent' && s.member !== me.id)) throw new Refus(404, 'Devoir introuvable.');
+      if (!s) throw new Refus(404, 'Devoir introuvable.');
       await store.run('INSERT INTO homework_done(family,student,hw,done) VALUES(:fam,?,?,?) ON CONFLICT(student,hw) DO UPDATE SET done=excluded.done', s.id, String(b.id).slice(0, 80), b.done ? 1 : 0);
       await notify('school'); return {};
     }],
