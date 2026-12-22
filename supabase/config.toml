@@ -1,0 +1,5 @@
+project_id = "homi"
+
+[functions.homi]
+verify_jwt = false
+entrypoint = "./functions/homi/index.js"

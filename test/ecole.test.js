@@ -41,10 +41,12 @@ test('École Directe : question de sécurité, enfants, données et jeton expir�
   const ask = await c.connect().then(() => assert.fail('question attendue'), (e) => e);
   assert.ok(ask instanceof SchoolChallenge);
   assert.deepEqual(ask.challenge, { type: 'choice', question: 'Année de naissance ?', choices: ['2011', '2012'] });
-  await ask.resume(1);
-  assert.deepEqual(c.secret().students, [{ ext: '77', name: 'Zoé Durand', class: '4e C', school: 'Collège X' }]);
+  // La réponse arrive plus tard, sur un autre serveur : tout doit passer par du JSON.
+  const later = (secret, state) => [new EcoleDirecte(JSON.parse(JSON.stringify(secret)), { fetcher: ed.fetcher }), JSON.parse(JSON.stringify(state))];
+  const [c2, state] = later(c.secret(), ask.state); await c2.answer(state, 1);
+  assert.deepEqual(c2.secret().students, [{ ext: '77', name: 'Zoé Durand', class: '4e C', school: 'Collège X' }]);
   ed.expire(); // la lecture doit se reconnecter seule, sans reposer la question
-  const d = await c.read('77', { absences: [{ id: 'ancienne' }] });
+  const d = await c2.read('77', { absences: [{ id: 'ancienne' }] });
   assert.equal(ed.logins, 2);
   assert.deepEqual(d.overall, [{ period: 'A001', avg: 14.25, classAvg: 12 }]);
   assert.equal(d.grades[0].value, 15.5); assert.equal(d.grades[0].period, 'A001'); assert.equal(d.grades[1].value, null); assert.equal(d.grades[1].text, 'Abs');
@@ -57,8 +59,8 @@ test('École Directe : mauvais mot de passe et mauvaise réponse demandent une a
   const ed = fakeED();
   await assert.rejects(new EcoleDirecte({ username: 'p', password: 'faux' }, { fetcher: ed.fetcher }).connect(), (e) => e instanceof SchoolError && e.reconnect);
   assert.equal(ed.log.length, 1);
-  const ask = await new EcoleDirecte({ username: 'p', password: 'bon' }, { fetcher: ed.fetcher }).connect().catch((e) => e);
-  await assert.rejects(ask.resume(0), (e) => e.reconnect);
+  const c = new EcoleDirecte({ username: 'p', password: 'bon' }, { fetcher: ed.fetcher }), ask = await c.connect().catch((e) => e);
+  await assert.rejects(c.answer(ask.state, 0), (e) => e.reconnect);
 });
 test('École Directe : cahier de textes vide ou inattendu', () => { assert.deepEqual(normalizeHomework([]), []); assert.deepEqual(normalizeHomework(null), []); assert.deepEqual(normalizeHomework({ '2026-12-01': null }), []); });
 
@@ -91,10 +93,11 @@ test('Pronote : erreurs compréhensibles, QR et code PIN', async () => {
   await assert.rejects(new Pronote({ qr, pin: '1234' }, fakePronote({ loginQrCode: async () => { throw new Error('déchiffrement'); } })).connect(), (e) => /QR code refusé/.test(e.message));
   await assert.rejects(new Pronote({ qr, pin: '1234' }, fakePronote({ loginQrCode: async () => { throw new TypeError('fetch failed'); } })).connect(), (e) => !e.reconnect);
   const sec = Object.assign(Object.create(P.SecurityError.prototype), { handle: { shouldEnterPIN: true, context: { authentication: {}, identity: {} } } });
-  const lib = fakePronote({ loginToken: async () => { throw sec; }, securityCheckPIN: async (s, pin) => pin === '9999', securitySave: async () => {} });
+  const lib = fakePronote({ loginToken: async (s) => { s.information = { aesIV: '\u00ff\u0000é' }; s.instance = { day: new Date(2026, 8, 1) }; throw sec; }, securityCheckPIN: async (s, pin) => pin === '9999', securitySave: async () => {} });
   lib.finishLoginManually = async (s) => { s.user = { resources: [] }; return { token: 'final' }; };
   const c = new Pronote({ token: 't', url: 'https://x.fr' }, lib), ask = await c.connect().catch((e) => e);
-  assert.equal(ask.challenge.type, 'pin'); await assert.rejects(ask.resume('0000'), /PIN/); await ask.resume('9999'); assert.equal(c.secret().token, 'final');
+  assert.equal(ask.challenge.type, 'pin'); const state = JSON.parse(JSON.stringify(ask.state)), next = () => new Pronote(c.secret(), lib);
+  await assert.rejects(next().answer(state, '0000'), /PIN/); const end = next(); await end.answer(state, '9999'); assert.equal(end.secret().token, 'final'); assert.ok(end.session.instance.day instanceof Date); assert.equal(end.session.information.aesIV, '\u00ff\u0000é');
 });
 test('Pronote : une adresse visant le réseau local est refusée', () => {
   for (const u of ['http://ecole.fr/pronote', 'https://localhost/', 'https://192.168.1.1/pronote', 'https://[::1]/', 'https://box.lan/', 'https://ecole.fr:8443/', 'file:///etc']) assert.throws(() => checkUrl(u), SchoolError, u);

@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createApp } from '../server/index.js';
+import { start, client, sqlite, pglite } from './outils.js';
 import { addMonths, occurrencesBetween, nextAfter, expandEvents, holidays, today, addDays } from '../public/js/dates.js';
 import { parseItem } from '../public/js/courses.js';
 
@@ -23,16 +20,12 @@ test('Courses : quantité et rayon', () => {
   assert.deepEqual(p('Pommes'), ['Pommes', undefined, 'Fruits et légumes']); assert.deepEqual(p('papier toilette'), ['Papier toilette', undefined, 'Hygiène']);
   assert.equal(p('ail')[2], 'Fruits et légumes'); assert.equal(p('volaille')[2], 'Autre'); assert.equal(p('pommes de terre')[2], 'Fruits et légumes'); assert.equal(p('eau')[2], 'Boissons');
 });
-test('Serveur : installation, droits des enfants, fichiers chiffrés, école', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'homi-'));
+for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test(`Serveur (${where}) : installation, droits des enfants, fichiers chiffrés, école`, async (t) => {
   const school = { secret: () => ({ students: [{ ext: '1', name: 'Zoé Durand', class: '', school: '' }, { ext: '2', name: 'Max Durand', class: '', school: '' }], motdepasse: 'tres-secret' }), connect: async () => {}, read: async (ext) => ({ grades: [{ id: ext, text: '15', value: 15, out: 20, subject: 'M' }], homework: [{ id: 'h', due: today(), done: false }] }) };
-  const app = createApp(dir, { providers: { demo: () => school } });
-  await new Promise((r) => app.server.listen(0, '127.0.0.1', r)); t.after(() => { app.close(); app.server.closeAllConnections(); app.server.close(); });
-  const base = `http://127.0.0.1:${app.server.address().port}`;
-  const client = () => { let c = ''; return async (m, p, b, h) => { const r = await fetch(`${base}/api/${p}`, { method: m, headers: { 'X-Homi': '1', cookie: c, ...h }, body: b === undefined ? undefined : Buffer.isBuffer(b) ? b : JSON.stringify(b) }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; const x = Buffer.from(await r.arrayBuffer()); let j; try { j = JSON.parse(x); } catch {} return { s: r.status, j, x }; }; };
-  const mum = client(), zoe = client(), nobody = client();
-  assert.equal((await mum('POST', 'setup', { family: 'D', name: 'Ana', login: 'Ana', password: 'court' })).s, 400);
-  assert.equal((await mum('POST', 'setup', { family: 'D', name: 'Ana', login: 'Ana', password: 'motdepasse-long' })).s, 200);
+  const { app, base, raw } = await start(t, make, { providers: { demo: () => school } }), online = where !== 'ordinateur', CODE = online ? { code: 'code-installation-123' } : {};
+  const mum = client(base), zoe = client(base), nobody = client(base);
+  assert.equal((await mum('POST', 'setup', { ...CODE, family: 'D', name: 'Ana', login: 'Ana', password: 'court' })).s, 400);
+  assert.equal((await mum('POST', 'setup', { ...CODE, family: 'D', name: 'Ana', login: 'Ana', password: 'motdepasse-long' })).s, 200);
   assert.equal((await nobody('POST', 'setup', { family: 'X', name: 'X', login: 'x', password: 'motdepasse-long' })).s, 403);
   assert.equal((await nobody('GET', 'items')).s, 401);
   assert.equal((await mum('POST', 'items/note', { title: 'x' }, { 'X-Homi': '' })).s, 403);
@@ -59,20 +52,26 @@ test('Serveur : installation, droits des enfants, fichiers chiffrés, école', a
 
   const pdf = Buffer.from('%PDF-contenu-prive'), up = await mum('POST', 'files', pdf, { 'Content-Type': 'application/pdf', 'X-Nom': 'pi%C3%A8ce.pdf' });
   await mum('POST', 'items/paper', { title: 'Passeport', file: up.j.id });
-  assert.deepEqual((await mum('GET', `files/${up.j.id}`)).x, pdf); assert.equal((await zoe('GET', `files/${up.j.id}`)).s, 404);
-  assert.ok(!readFileSync(join(dir, 'fichiers', readdirSync(join(dir, 'fichiers'))[0])).includes('contenu-prive'));
+  const { url } = (await mum('POST', `files/${up.j.id}`)).j; assert.deepEqual((await nobody('GET', url)).x, pdf); assert.equal((await zoe('POST', `files/${up.j.id}`)).s, 404);
+  assert.equal((await mum('GET', `files/${up.j.id}`)).s, 404); assert.equal((await nobody('GET', url.replace(/e=\d+/, `e=${Date.now() + 9e9}`))).s, 404);
+  assert.ok(!(await raw(up.j.id)).includes('contenu-prive'));
   assert.equal((await mum('POST', 'files', Buffer.from('<script>'), { 'Content-Type': 'text/html' })).s, 415);
 
   assert.equal((await zoe('POST', 'school/connect', { provider: 'demo' })).s, 403);
   assert.equal((await mum('POST', 'school/connect', { provider: 'demo' })).s, 200); await new Promise((r) => setTimeout(r, 100));
   const all = (await mum('GET', 'school')).j, hers = (await zoe('GET', 'school')).j;
   assert.equal(all.students.length, 2); assert.deepEqual(hers.students.map((s) => s.name), ['Zoé Durand']); assert.deepEqual(hers.accounts, []);
-  assert.ok(!JSON.stringify(all).includes('tres-secret')); assert.ok(!app.store.get('SELECT secret FROM school_accounts').secret.includes('tres-secret'));
+  assert.ok(!JSON.stringify(all).includes('tres-secret')); assert.ok(!(await app.store.get('SELECT secret FROM school_accounts')).secret.includes('tres-secret'));
   const max = all.students.find((s) => s.name.startsWith('Max'));
   assert.equal((await zoe('POST', 'school/homework', { student: max.id, id: 'h', done: true })).s, 404);
   await zoe('POST', 'school/homework', { student: hers.students[0].id, id: 'h', done: true }); assert.equal((await zoe('GET', 'school')).j.students[0].data.homework[0].done, true);
 
-  for (const p of ['/../server/db.js', '/%2e%2e/package.json', '/..%5cpackage.json']) assert.notEqual((await fetch(base + p).then(async (r) => r.ok && /"name": "homi"|DatabaseSync/.test(await r.text()))), true);
+  const before = (await mum('GET', 'rev')).j.items; await mum('POST', 'items/shopping', { title: 'Lait', done: true }); await mum('POST', 'items/shopping', { title: 'Pain' }); await mum('POST', 'shopping/clear');
+  assert.equal((await mum('GET', 'rev')).j.items, before + 3); assert.deepEqual((await mum('GET', 'items')).j.filter((i) => i.kind === 'shopping').map((i) => i.title), ['Pain']);
+  const once = (await mum('POST', 'items/task', { title: 'Une fois', points: 2 })).j.id; await Promise.all([mum('POST', `tasks/${once}/toggle`), mum('POST', `tasks/${once}/toggle`)]);
+  const last = (await mum('GET', 'items')).j; assert.ok(!last.find((i) => i.id === once).done); assert.equal(last.filter((i) => i.task === once).length, 0);
+
+  if (!online) for (const p of ['/../server/db.js', '/%2e%2e/package.json', '/..%5cpackage.json']) assert.notEqual((await fetch(base + p).then(async (r) => r.ok && /"name": "homi"|createApi/.test(await r.text()))), true);
   assert.equal((await mum('DELETE', `members/${Z}`)).s, 200); assert.equal((await zoe('GET', 'items')).s, 401);
   for (let i = 0; i < 10; i++) await nobody('POST', 'login', { login: 'ana', password: 'x' });
   assert.equal((await nobody('POST', 'login', { login: 'ana', password: 'motdepasse-long' })).s, 429);

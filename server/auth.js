@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-const scrypt = promisify(crypto.scrypt);
-const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
-const LIFE = 90 * 864e5;
+import { sha } from './crypto.js';
+const scrypt = promisify(crypto.scrypt), LIFE = 90 * 864e5, QUARTER = 9e5;
 
 export async function hashPassword(p) {
   const salt = crypto.randomBytes(16);
@@ -13,25 +12,29 @@ export async function checkPassword(p, stored) {
   const [s, h] = (stored || `${'0'.repeat(32)}:${'0'.repeat(128)}`).split(':');
   return crypto.timingSafeEqual(await scrypt(p, Buffer.from(s, 'hex'), 64), Buffer.from(h, 'hex')) && !!stored;
 }
-export function startSession(store, member) {
+export async function startSession(store, member) {
   const token = crypto.randomBytes(32).toString('base64url');
-  store.run('DELETE FROM sessions WHERE expires<?', Date.now());
-  store.run('INSERT INTO sessions VALUES(?,?,?)', sha(token), member, Date.now() + LIFE);
+  await store.run('DELETE FROM sessions WHERE expires<?', Date.now());
+  await store.run('INSERT INTO sessions VALUES(?,?,?)', sha(token), member, Date.now() + LIFE);
   return token;
 }
-export const tokenOf = (req) => /(?:^|;\s*)homi=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
-export const sessionMember = (store, req) => {
+// Cookie sur l'ordinateur ; en-tête en ligne, où les pages et le serveur ont deux adresses différentes.
+export const tokenOf = (req) => req.headers.get('x-homi-session') || /(?:^|;\s*)homi=([\w-]+)/.exec(req.headers.get('cookie') || '')?.[1];
+export const sessionMember = async (store, req) => {
   const t = tokenOf(req);
-  return t && store.get('SELECT m.* FROM sessions s JOIN members m ON m.id=s.member WHERE s.hash=? AND s.expires>?', sha(t), Date.now());
+  return t ? store.get('SELECT m.* FROM sessions s JOIN members m ON m.id=s.member WHERE s.hash=? AND s.expires>?', sha(t), Date.now()) : undefined;
 };
-export const endSession = (store, req) => { const t = tokenOf(req); if (t) store.run('DELETE FROM sessions WHERE hash=?', sha(t)); };
-export const cookie = (token, secure) => `homi=${token || ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? LIFE / 1000 : 0}${secure ? '; Secure' : ''}`;
+export const endSession = async (store, req) => { const t = tokenOf(req); if (t) await store.run('DELETE FROM sessions WHERE hash=?', sha(t)); };
+export const cookie = (token) => `homi=${token || ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? LIFE / 1000 : 0}`;
 
 // Essais ratés par quart d'heure : 10 par adresse, 60 par identifiant (assez haut pour
 // qu'un inconnu ne puisse pas empêcher un parent de se connecter).
-const tries = new Map();
-export const limiter = {
-  blocked: (k) => { const t = tries.get(k); return t && t.until > Date.now() && t.n >= (k.startsWith('id:') ? 60 : 10); },
-  fail: (k) => { const t = tries.get(k); if (t && t.until > Date.now()) t.n++; else { if (tries.size > 5000) for (const [x, v] of tries) if (v.until < Date.now()) tries.delete(x); tries.set(k, { n: 1, until: Date.now() + 9e5 }); } },
-  clear: (k) => tries.delete(k),
-};
+export const limiter = (store) => ({
+  async blocked(k) { const t = await store.get('SELECT n, until FROM tries WHERE k=?', sha(k)); return !!t && t.until > Date.now() && t.n >= (k.startsWith('ip:') ? 10 : 60); },
+  async fail(k) {
+    const now = Date.now();
+    await store.run('DELETE FROM tries WHERE until<?', now);
+    await store.run('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=tries.n+1', sha(k), now + QUARTER);
+  },
+  clear: (k) => store.run('DELETE FROM tries WHERE k=?', sha(k)),
+});

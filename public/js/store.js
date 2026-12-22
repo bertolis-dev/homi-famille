@@ -1,17 +1,34 @@
-import { useState, useEffect } from '/vendor/preact.js';
+import { useState, useEffect } from '../vendor/preact.js';
+import { API } from './config.js';
 import { today, addDays, diffDays, nextAfter } from './dates.js';
 export const S = { ready: false, me: null, members: [], family: null, items: [], school: { students: [], news: [], accounts: [] }, vac: [], dialog: null, toast: null, offline: false };
 const subs = new Set();
 export const bump = () => subs.forEach((f) => f({}));
 export const useStore = () => { const [, f] = useState(); useEffect(() => { subs.add(f); f({}); return () => subs.delete(f); }, []); return S; };
-export async function api(method, path, body, raw) {
-  let r;
-  try { r = await fetch(`/api/${path}`, { method, headers: { 'X-Homi': '1', ...(raw || (body ? { 'Content-Type': 'application/json' } : {})) }, body: raw ? body : body && JSON.stringify(body) }); }
+// En ligne, les pages (GitHub) et le serveur (Supabase) ont deux adresses : la session est gardée ici plutôt que dans un cookie.
+const KEY = 'homi-session', session = (t) => { try { if (t === undefined) return localStorage.getItem(KEY); if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch {} };
+export const link = (path) => `${API || 'api'}/${path}`;
+export async function send(method, path, body, raw) {
+  let r; const t = API && session();
+  try { r = await fetch(link(path), { method, headers: { 'X-Homi': '1', ...(t && { 'X-Homi-Session': t }), ...(raw || (body ? { 'Content-Type': 'application/json' } : {})) }, body: raw ? body : body && JSON.stringify(body) }); }
   catch { throw new Error('HOMI est injoignable. Vérifiez votre connexion.'); }
+  if (r.ok) return r;
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { if (r.status === 401 && S.me) { S.me = null; loadState(); } throw new Error(j.error || 'Une erreur est survenue.'); }
+  if (r.status === 401 && path !== 'login') { session(null); if (S.me) { S.me = null; loadState(); } }
+  throw new Error(j.error || 'Une erreur est survenue.');
+}
+export async function api(...a) {
+  const j = await (await send(...a)).json().catch(() => ({}));
+  if (API && j.token) session(j.token);
+  if (a[0] !== 'GET' && S.me) check();
   return j;
 }
+// L'onglet s'ouvre tout de suite, sinon le navigateur le bloquerait pendant l'attente de l'adresse.
+export const openFile = async (id) => {
+  const w = window.open('', '_blank');
+  try { const { url } = await api('POST', `files/${id}`); if (w) { w.opener = null; w.location = new URL(link(url), location.href).href; } else location.href = link(url); }
+  catch (e) { w?.close(); toast(e.message); }
+};
 let timer;
 export const toast = (t) => { S.toast = t; bump(); clearTimeout(timer); timer = setTimeout(() => { S.toast = null; bump(); }, 3800); };
 // Lance une action et signale l'échec ; le serveur prévient ensuite tous les écrans.
@@ -20,26 +37,34 @@ export const openDialog = (title, view) => { S.dialog = { title, view }; bump();
 export const closeDialog = () => { S.dialog = null; bump(); };
 export const loadItems = async () => { S.items = await api('GET', 'items'); bump(); };
 export const loadSchool = async () => { S.school = await api('GET', 'school'); bump(); };
-let es, asked = 0;
+let asked = 0, beat, checking = null;
 const syncSoon = () => { if (S.me && Date.now() - asked > 6e5) { asked = Date.now(); api('POST', 'school/sync', {}).catch(() => {}); } };
 export async function loadState() {
   try {
     const s = await api('GET', 'state');
     if (s.me) { const [items, school, vac] = await Promise.all([api('GET', 'items'), api('GET', 'school'), api('GET', 'vacances')]); Object.assign(S, { items, school, vac }); }
     Object.assign(S, s, { me: s.me || null, ready: true, failed: null });
-    if (s.me && !es) listen();
-    if (!s.me && es) { es.close(); es = null; asked = 0; }
+    if (!s.me) asked = 0;
+    plan();
     bump(); syncSoon();
   } catch (e) { S.failed = e.message; bump(); }
 }
-function listen() {
+// Le serveur compte les changements : on ne relit que les rubriques dont le compteur a bougé.
+function check() { return (checking ??= look().finally(() => { checking = null; plan(); })); }
+async function look() {
   const load = { items: loadItems, school: loadSchool, state: loadState };
-  es = new EventSource('/api/events');
-  es.onmessage = (e) => load[e.data]?.().catch(() => {});
-  es.onopen = () => { if (S.offline) { S.offline = false; loadState(); } };
-  es.onerror = () => { S.offline = true; bump(); };
+  try {
+    const rev = await api('GET', 'rev'), old = S.rev || {};
+    if (S.offline) { S.offline = false; bump(); }
+    for (const k in load) if (rev[k] !== old[k]) { await load[k](); S.rev = { ...S.rev, [k]: rev[k] }; }
+  } catch { if (S.me) { S.offline = true; bump(); } }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) loadState(); });
+function plan() {
+  clearTimeout(beat);
+  // Pendant une mise à jour de l'école, on regarde plus souvent.
+  if (S.me && !document.hidden) beat = setTimeout(check, S.school.accounts.some((a) => a.busy) ? 3000 : (S.poll || 4) * 1000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) loadState(); else plan(); });
 
 export const of = (kind) => S.items.filter((i) => i.kind === kind);
 export const member = (id) => S.members.find((m) => m.id === id);

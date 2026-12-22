@@ -1,4 +1,5 @@
-import { html, render, useState, useEffect } from '/vendor/preact.js';
+import { html, render, useState, useEffect } from '../vendor/preact.js';
+import { API } from './config.js';
 import { S, useStore, api, loadState, openDialog, closeDialog, isParent } from './store.js';
 import { Icon, Dialog, Empty, editItem } from './ui.js';
 import { KINDS } from './schema.js';
@@ -13,7 +14,7 @@ import { Family } from './pages/family.js';
 const NAV = [['', 'Accueil', 'home', Home], ['agenda', 'Agenda', 'agenda', Agenda], ['ecole', 'École', 'school', School], ['taches', 'Tâches', 'tasks', Tasks], ['courses', 'Courses', 'cart', Shopping], ['repas', 'Repas', 'meal', Meals], ['budget', 'Budget', 'money', Budget], ['maison', 'Maison', 'house', House], ['voyages', 'Voyages', 'trip', Trips], ['famille', 'Famille', 'family', Family]];
 const label = (n) => (n[0] === 'budget' && !isParent() ? 'Argent de poche' : n[1]);
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
-const Brand = () => html`<div class="brand"><img src="/icone.svg" alt="" />HOMI</div>`;
+const Brand = () => html`<div class="brand"><img src="icone.svg" alt="" />HOMI</div>`;
 const link = (n, cur) => html`<a key=${n[0]} href=${`#/${n[0]}`} aria-current=${cur === n[0] ? 'page' : undefined}><${Icon} n=${n[2]} />${label(n)}</a>`;
 const WHERE = { event: 'Agenda', task: 'Tâches', shopping: 'Courses', recipe: 'Recettes', meal: 'Repas', paper: 'Documents', health: 'Santé', contact: 'Contacts', expense: 'Dépenses', bill: 'Dépenses régulières', vehicle: 'Véhicules', pet: 'Animaux', stock: 'Stocks', trip: 'Voyages', note: 'Mots' };
 function Search() {
@@ -42,5 +43,7 @@ function App() {
     <nav class="tabbar" aria-label="Navigation">${[0, 1, 2, 4].map((i) => link(NAV[i], n[0]))}<a href="#" aria-current=${[0, 1, 2, 4].includes(NAV.indexOf(n)) ? undefined : 'page'} onClick=${(e) => { e.preventDefault(); openDialog('Plus', More); }}><${Icon} n="more" />Plus</a></nav>
     <${Dialog} />${S.toast && html`<div class="toast" role="status">${S.toast}</div>`}`;
 }
+// GitHub Pages ne permet pas d'interdire l'affichage dans le cadre d'un autre site : on refuse ici.
+if (API && window.top !== window) throw new Error('HOMI ne s’ouvre pas dans une autre page.');
 render(html`<${App} />`, document.getElementById('app'));
 loadState();

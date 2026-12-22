@@ -1,4 +1,4 @@
-import { html, useState } from '/vendor/preact.js';
+import { html, useState } from '../../vendor/preact.js';
 import { S, of, act, api, fmt, cap, openDialog, closeDialog } from '../store.js';
 import { Seg, Head, Add, Empty, Panel, Icon, addItem, editItem, useTab } from '../ui.js';
 import { AISLES } from '../schema.js';

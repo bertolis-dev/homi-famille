@@ -1,4 +1,4 @@
-@font-face{font-family:Schibsted;src:url(/fonts/schibsted-grotesk-latin-wght-normal.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:Schibsted;src:url(fonts/schibsted-grotesk-latin-wght-normal.woff2) format('woff2');font-weight:400 900;font-display:swap}
 :root{color-scheme:light;--ink:#25303b;--soft:#5d6975;--line:#e1e6ea;--bg:#f8f9fa;--card:#fff;--rail:#ffffff;--main:#43698f;--main-d:#2f5275;--tint:#eaf0f6;--sun:#43698f;--bad:#a63d36;--bad-bg:#faeeec;--ok:#2f7259;
 --m0:#3f74bf;--m1:#d98b40;--m2:#8259b5;--m3:#35a282;--m4:#b64a72;--m5:#918528}
 *{box-sizing:border-box}

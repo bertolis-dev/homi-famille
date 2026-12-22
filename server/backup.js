@@ -1,68 +1,64 @@
 // Sauvegarde complète en un fichier, chiffrée par le mot de passe choisi au téléchargement.
-// Format : « HOMI1 » + sel (16) + iv (12) + base SQLite chiffrée AES-256-GCM + étiquette (16).
-// La base embarque les fichiers joints et la clé d'origine, pour pouvoir la reprendre sur une autre installation.
+// Format : « HOMI2 » + sel (16) + iv (12) + blocs chiffrés AES-256-GCM + étiquette (16).
+// Un bloc : longueur (4) + en-tête JSON, suivi des octets du document si l'en-tête en annonce un.
+// Identique sur l'ordinateur et en ligne : elle sert aussi à passer de l'un à l'autre.
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { DatabaseSync } from 'node:sqlite';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { open, readFile, writeFile, rm, stat } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
-import { join } from 'node:path';
-import { newId } from './db.js';
 import { Refus } from './items.js';
-const MAGIC = Buffer.from('HOMI1'), HEAD = MAGIC.length + 28, scrypt = promisify(crypto.scrypt);
+import { TABLES } from './schema.js';
+const MAGIC = Buffer.from('HOMI2'), HEAD = MAGIC.length + 28, scrypt = promisify(crypto.scrypt);
 const derive = (p, salt) => scrypt(p, salt, 32, { N: 2 ** 15, maxmem: 64 * 1024 * 1024 });
 // Les sessions ne sont pas reprises : chacun se reconnecte.
-const TABLES = ['family', 'members', 'items', 'files', 'school_accounts', 'students', 'homework_done', 'news'];
+const KEPT = ['family', 'members', 'items', 'files', 'school_accounts', 'students', 'homework_done', 'news'];
+const columns = (t) => TABLES[t].replace(/PRIMARY KEY\(.*/, '').split(', ').map((c) => c.split(' ')[0]).filter((c) => c && c !== 'busy_until' && !(t === 'news' && c === 'id'));
 
-export async function writeBackup(store, password, res) {
-  const tmp = join(store.dir, `tmp-${newId()}`);
-  try {
-    store.db.prepare('VACUUM INTO ?').run(tmp);
-    const b = new DatabaseSync(tmp);
-    try {
-      b.exec('DELETE FROM sessions; CREATE TABLE sauvegarde_fichiers(id TEXT PRIMARY KEY, contenu BLOB); CREATE TABLE sauvegarde_cle(cle BLOB)');
-      b.prepare('INSERT INTO sauvegarde_cle VALUES(?)').run(store.key);
-      const add = b.prepare('INSERT INTO sauvegarde_fichiers VALUES(?,?)');
-      for (const f of b.prepare('SELECT id FROM files').all()) { const c = await readFile(join(store.dir, 'fichiers', f.id)).catch(() => null); if (c) add.run(f.id, c); }
-    } finally { b.close(); }
-    const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', await derive(password, salt), iv);
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="homi-${new Date().toISOString().slice(0, 10)}.homi"` });
-    res.write(Buffer.concat([MAGIC, salt, iv]));
-    await pipeline(createReadStream(tmp), c, res, { end: false });
-    res.end(c.getAuthTag());
-  } finally { await rm(tmp, { force: true }); }
+const block = (head) => { const b = Buffer.from(JSON.stringify(head)), n = Buffer.alloc(4); n.writeUInt32BE(b.length); return Buffer.concat([n, b]); };
+export async function* writeBackup(store, password) {
+  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', await derive(password, salt), iv);
+  yield Buffer.concat([MAGIC, salt, iv]);
+  yield c.update(block({ homi: 2 }));
+  const all = await store.tx(async (t) => { const o = {}; for (const k of KEPT) o[k] = await t.all(`SELECT ${columns(k).join()} FROM ${k}${k === 'news' ? ' ORDER BY id' : ''}`); return o; });
+  for (const a of all.school_accounts) a.secret = store.openJson(a.secret);
+  for (const t of KEPT) yield c.update(block({ table: t, rows: all[t] }));
+  for (const f of all.files) {
+    const body = await store.getFile(f.id);
+    if (body) { yield c.update(block({ file: f.id, size: body.length })); if (body.length) yield c.update(body); }
+  }
+  yield c.update(block({ end: true }));
+  c.final(); yield c.getAuthTag();
 }
 export async function restoreBackup(store, password, stream, max) {
-  const up = join(store.dir, `tmp-${newId()}`), plainDb = `${up}-base`;
+  const bad = () => new Refus(400, 'Sauvegarde illisible, ou mot de passe incorrect.');
+  const it = stream[Symbol.asyncIterator](), written = [];
+  let have = [], size = 0, total = 0, over = false;
+  const pull = async () => { const { value, done } = await it.next(); if (done) { over = true; return; } total += value.length; if (total > max) throw new Refus(413, 'Cette sauvegarde est trop volumineuse.'); have.push(Buffer.from(value)); size += value.length; };
+  const cut = (n) => { const all = Buffer.concat(have); have = [all.subarray(n)]; size -= n; return all.subarray(0, n); };
+  while (size < HEAD && !over) await pull();
+  if (size < HEAD) throw bad();
+  const head = cut(HEAD);
+  if (!head.subarray(0, 5).equals(MAGIC)) throw bad();
+  const d = crypto.createDecipheriv('aes-256-gcm', await derive(password, head.subarray(5, 21)), head.subarray(21));
+  // Les 16 derniers octets sont l'étiquette d'authenticité : on ne les déchiffre pas.
+  const take = async (n) => { while (size < n + 16 && !over) await pull(); if (size < n + 16) throw bad(); return d.update(cut(n)); };
+  const next = async () => { const n = (await take(4)).readUInt32BE(); if (n > 64 * 1024 * 1024) throw bad(); try { return JSON.parse((await take(n)).toString()); } catch (e) { throw e instanceof Refus ? e : bad(); } };
+  if ((await next()).homi !== 2) throw bad();
   try {
-    let n = 0;
-    await pipeline(stream, async function* (src) { for await (const c of src) { n += c.length; if (n > max) throw new Refus(413, 'Cette sauvegarde est trop volumineuse.'); yield c; } }, createWriteStream(up));
-    const { size } = await stat(up), bad = () => new Refus(400, 'Sauvegarde illisible, ou mot de passe incorrect.');
-    if (size < HEAD + 17) throw bad();
-    const h = await open(up), head = Buffer.alloc(HEAD), tag = Buffer.alloc(16);
-    try { await h.read(head, 0, HEAD, 0); await h.read(tag, 0, 16, size - 16); } finally { await h.close(); }
-    if (!head.subarray(0, 5).equals(MAGIC)) throw bad();
-    const d = crypto.createDecipheriv('aes-256-gcm', await derive(password, head.subarray(5, 21)), head.subarray(21)); d.setAuthTag(tag);
-    try { await pipeline(createReadStream(up, { start: HEAD, end: size - 17 }), d, createWriteStream(plainDb)); } catch { throw bad(); }
-    const b = new DatabaseSync(plainDb);
-    try {
-      const old = Buffer.from(b.prepare('SELECT cle FROM sauvegarde_cle').get().cle);
-      // Tout ce qui était chiffré avec l'ancienne clé l'est à nouveau avec celle d'ici.
-      for (const f of b.prepare('SELECT id FROM sauvegarde_fichiers').all()) {
-        if (!/^[\w-]+$/.test(f.id)) continue;
-        await writeFile(join(store.dir, 'fichiers', f.id), store.seal(store.open(Buffer.from(b.prepare('SELECT contenu FROM sauvegarde_fichiers WHERE id=?').get(f.id).contenu), old)));
-      }
-      const secrets = b.prepare('SELECT id, secret FROM school_accounts').all().map((a) => [store.seal(store.open(Buffer.from(a.secret, 'base64'), old)).toString('base64'), a.id]);
-      store.tx(() => {
-        if (store.get('SELECT 1 FROM family')) throw new Refus(403, 'La famille existe déjà.');
-        for (const t of TABLES) {
-          const cols = store.db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name), have = new Set(b.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name)), use = cols.filter((c) => have.has(c));
-          const add = store.db.prepare(`INSERT INTO ${t}(${use.join()}) VALUES(${use.map(() => '?').join()})`);
-          for (const row of b.prepare(`SELECT ${use.join()} FROM ${t}`).iterate()) add.run(...use.map((c) => row[c]));
+    await store.tx(async (t) => {
+      if (await t.get('SELECT 1 FROM family')) throw new Refus(403, 'La famille existe déjà.');
+      for (;;) {
+        const b = await next();
+        if (b.end) break;
+        if (b.file) { if (!/^[\w-]+$/.test(b.file) || b.size > 2e7) throw bad(); written.push(b.file); await store.putFile(b.file, b.size ? await take(b.size) : Buffer.alloc(0), t); continue; }
+        if (!KEPT.includes(b.table)) throw bad();
+        for (const row of b.rows) {
+          if (b.table === 'school_accounts') row.secret = store.sealJson(row.secret);
+          const cols = columns(b.table);
+          await t.run(`INSERT INTO ${b.table}(${cols.join()}) VALUES(${cols.map(() => '?').join()})`, ...cols.map((c) => row[c]));
         }
-        for (const s of secrets) store.run('UPDATE school_accounts SET secret=? WHERE id=?', ...s);
-      });
-    } finally { b.close(); }
-  } finally { await Promise.all([up, plainDb].map((f) => rm(f, { force: true }))); }
+      }
+      while (!over) await pull();
+      if (size !== 16) throw bad();
+      d.setAuthTag(Buffer.concat(have)); try { d.final(); } catch { throw bad(); }
+    });
+  } catch (e) { for (const id of written) await store.delFile(id); throw e; }
 }

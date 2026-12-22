@@ -1,4 +1,4 @@
-import { html, useState } from '/vendor/preact.js';
+import { html, useState } from '../../vendor/preact.js';
 import { S, of, money, fmt, cap, kids, isParent, member } from '../store.js';
 import { Head, Add, Empty, Panel, Icon, Who, addItem, editItem } from '../ui.js';
 import { SPEND, optionLabel } from '../schema.js';

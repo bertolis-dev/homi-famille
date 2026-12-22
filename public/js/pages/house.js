@@ -1,5 +1,5 @@
-import { html, useState } from '/vendor/preact.js';
-import { S, of, member, isParent, deadlines, rel, cap, fmt, mc, act, api } from '../store.js';
+import { html, useState } from '../../vendor/preact.js';
+import { S, of, member, isParent, deadlines, rel, cap, fmt, mc, act, api, openFile } from '../store.js';
 import { Seg, Head, Add, Empty, Panel, Icon, Who, addItem, editItem, canEdit, useTab } from '../ui.js';
 import { today, addDays } from '../dates.js';
 const when = (l, d) => d && html`<span class=${d < today() ? 'bad' : 'soft'}>${l} ${fmt.full(d)}</span>`;
@@ -12,7 +12,7 @@ const TABS = {
   vehicules: { t: 'Véhicules', kind: 'vehicle', empty: 'Contrôle technique, assurance et révision, avec rappel automatique.', sub: (i) => [i.plate, i.km && `${i.km.toLocaleString('fr-FR')} km`, when('Contrôle technique', i.inspection), when('Assurance', i.insurance), when('Révision', i.service)] },
   animaux: { t: 'Animaux', kind: 'pet', empty: 'Vaccins, antiparasitaires et vétérinaire de vos animaux.', sub: (i) => [i.type, i.vet, when('Vaccin', i.vaccine), when('Antiparasitaire', i.parasite)] },
 };
-const Row = ({ i, T }) => { const sub = T.sub(i).filter(Boolean); return html`<li><div class="grow"><button class="open" style="width:100%" onClick=${() => editItem(i)}><b>${i.title}</b></button><div class="row wrap small soft">${sub.map((s, n) => html`<span key=${n}>${s}</span>`)}</div></div>${i.file && html`<a class="btn" href="/api/files/${i.file}" target="_blank" rel="noopener">Ouvrir</a>`}${i.kind === 'paper' && html`<${Who} id=${i.member} />`}
+const Row = ({ i, T }) => { const sub = T.sub(i).filter(Boolean); return html`<li><div class="grow"><button class="open" style="width:100%" onClick=${() => editItem(i)}><b>${i.title}</b></button><div class="row wrap small soft">${sub.map((s, n) => html`<span key=${n}>${s}</span>`)}</div></div>${i.file && html`<button class="btn" onClick=${() => openFile(i.file)}>Ouvrir</button>`}${i.kind === 'paper' && html`<${Who} id=${i.member} />`}
   ${i.kind === 'stock' && html`<div class="row"><button class="icon" aria-label=${`Un ${i.title} de moins`} disabled=${!i.qty} onClick=${() => act(() => api('PATCH', `items/${i.id}`, { qty: Math.max(0, (i.qty || 0) - 1) }))}>−</button><b class="num" style="min-width:1.5rem;text-align:center">${i.qty ?? 0}</b><button class="icon" aria-label=${`Un ${i.title} de plus`} onClick=${() => act(() => api('PATCH', `items/${i.id}`, { qty: (i.qty || 0) + 1 }))}>+</button></div>`}</li>`; };
 export function House() {
   const [tab, setTab] = useTab('maison', 'echeances'), T = TABS[tab] && (isParent() || !TABS[tab].parent) ? TABS[tab] : TABS.echeances, items = T.kind ? of(T.kind) : [];

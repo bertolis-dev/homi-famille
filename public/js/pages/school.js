@@ -1,4 +1,4 @@
-import { html, useState } from '/vendor/preact.js';
+import { html, useState } from '../../vendor/preact.js';
 import { S, act, api, dec, fmt, cap, rel, isParent, openDialog, closeDialog, mc, toast } from '../store.js';
 import { Seg, Head, Empty, Panel, Icon, Who, useTab } from '../ui.js';
 import { HwRow } from './home.js';
@@ -7,7 +7,7 @@ const PROV = { ecoledirecte: 'École Directe', pronote: 'Pronote', demo: 'Démon
 const ago = (t) => { if (!t) return 'jamais mis à jour'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'à jour à l’instant' : m < 60 ? `à jour il y a ${m} min` : m < 1440 ? `à jour il y a ${Math.round(m / 60)} h` : `à jour il y a ${Math.round(m / 1440)} j`; };
 
 async function readQr(file) {
-  if (!window.jsQR) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '/vendor/jsqr.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
+  if (!window.jsQR) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/jsqr.js'; s.onload = ok; s.onerror = ko; document.head.append(s); });
   const img = await createImageBitmap(file), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
   for (const size of [1000, 600, 1600]) {
     const k = Math.min(1, size / Math.max(img.width, img.height)); c.width = img.width * k; c.height = img.height * k;

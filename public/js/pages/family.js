@@ -1,5 +1,5 @@
-import { html, useState } from '/vendor/preact.js';
-import { S, act, api, isParent, fmt, openDialog, closeDialog, loadState } from '../store.js';
+import { html, useState } from '../../vendor/preact.js';
+import { S, act, api, send, isParent, fmt, openDialog, closeDialog, loadState } from '../store.js';
 import { Head, Add, Panel, Face, Seg } from '../ui.js';
 import { today, diffDays, nextAfter, addDays } from '../dates.js';
 function MemberForm({ m }) {
@@ -14,8 +14,7 @@ function MemberForm({ m }) {
 function Backup() {
   const [p, setP] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async (e) => { e.preventDefault(); setErr(''); setBusy(true); try {
-    const r = await fetch('/api/backup', { method: 'POST', headers: { 'X-Homi': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ password: p }) });
-    if (!r.ok) throw new Error((await r.json()).error);
+    const r = await send('POST', 'backup', { password: p });
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `homi-${today()}.homi`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); closeDialog();
   } catch (x) { setErr(x.message); setBusy(false); } };
   return html`<form class="form" onSubmit=${go}><p>Le fichier contient toute la famille, les documents et les accès scolaires. Il est protégé par le mot de passe choisi ici : sans lui, la sauvegarde est inutilisable.</p><label class="f"><span>Mot de passe de la sauvegarde (10 caractères minimum)</span><input type="password" required minlength="10" autocomplete="new-password" value=${p} onInput=${(e) => setP(e.target.value)} /></label>${err && html`<p class="bad" role="alert">${err}</p>`}<div class="acts"><button class="btn main" disabled=${busy}>${busy ? 'Préparation…' : 'Télécharger'}</button></div></form>`;

@@ -3,9 +3,10 @@
 export class SchoolError extends Error {
   constructor(message, { reconnect = false, wait = 0 } = {}) { super(message); this.reconnect = reconnect; this.wait = wait; }
 }
-// Étape intermédiaire : question de sécurité, code PIN…
+// Étape intermédiaire : question de sécurité, code PIN… `state` permet de reprendre plus tard,
+// éventuellement sur un autre serveur, avec client.answer(state, réponse).
 export class SchoolChallenge extends Error {
-  constructor(challenge, resume) { super('challenge'); this.challenge = challenge; this.resume = resume; }
+  constructor(challenge, state) { super('challenge'); this.challenge = challenge; this.state = state; }
 }
 const ENT = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', acirc: 'â', ccedil: 'ç', ugrave: 'ù', ucirc: 'û', ocirc: 'ô', icirc: 'î', iuml: 'ï', euml: 'ë', Eacute: 'É', Agrave: 'À', oelig: 'œ', rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', ndash: '–', mdash: '—', euro: '€', deg: '°', times: '×', bull: '•' };
 export const plain = (html) => String(html ?? '')

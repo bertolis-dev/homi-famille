@@ -1,4 +1,4 @@
-import { html, useState, useEffect } from '/vendor/preact.js';
+import { html, useState, useEffect } from '../../vendor/preact.js';
 import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, act, api, openDialog } from '../store.js';
 import { Icon, Who, Empty, Panel, Head, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';

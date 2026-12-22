@@ -2,7 +2,9 @@
 const p2 = (n) => String(n).padStart(2, '0');
 export const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export const isoTime = (d) => `${iso(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
-export const today = () => iso(new Date());
+// `clock.now` est remplacé en ligne, où l'horloge du serveur n'est pas à l'heure de Paris.
+export const clock = { now: () => new Date() };
+export const today = () => iso(clock.now());
 export const toDate = (s) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
 export const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return iso(d); };
 export const addMonths = (s, n) => {

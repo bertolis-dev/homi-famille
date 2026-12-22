@@ -19,21 +19,22 @@ Les identifiants de la démonstration sont en tête de `server/demo.js`.
 Tout est dans `data/` : base SQLite, fichiers joints chiffrés et `cle-secrete.txt`, qui déchiffre les accès scolaires et les documents. Sauvegardez le dossier entier ; sans la clé, ces éléments sont perdus. Toute personne qui a accès au dossier `data/` peut les lire.
 Une sauvegarde complète se télécharge aussi dans l'application (Famille, Sauvegarde).
 
-## Mettre en ligne (Render)
+## Mettre en ligne gratuitement (GitHub et Supabase)
 
-Coût : 7 $ par mois pour le serveur et 0,25 $ par Go de disque, soit environ 7,50 $ (tarifs relevés le 22 décembre 2026).
+GitHub Pages affiche l'application, une fonction Supabase fait tourner le serveur et Postgres garde les données.
 
-1. Envoyer ce dossier dans un dépôt GitHub **privé**.
-2. Créer un compte sur render.com avec GitHub et y ajouter un moyen de paiement.
-3. « New », puis « Blueprint », et choisir le dépôt : `render.yaml` règle tout.
-4. Dans le service « homi », onglet « Environment », copier `HOMI_CODE`, et garder `HOMI_KEY` en lieu sûr.
-5. Ouvrir l'adresse en onrender.com, saisir le code, puis créer la famille ou reprendre une sauvegarde `.homi`.
-6. Sur chaque téléphone, ouvrir l'adresse et choisir « Ajouter à l'écran d'accueil ».
+1. Sur supabase.com, créer un projet « homi » dans la région de Paris (offre gratuite : deux projets actifs au plus).
+2. `npx supabase login`, puis `npm run en-ligne -- <référence du projet>`. Cela crée `HOMI_KEY` et `HOMI_CODE` dans `data/en-ligne.env` et installe le serveur.
+3. Rendre le dépôt GitHub public (nécessaire à GitHub Pages sans abonnement), choisir « GitHub Actions » dans Settings, Pages, et créer la variable de dépôt `HOMI_API` : `https://<référence>.supabase.co/functions/v1/homi`.
+4. Lancer l'action « Pages », ouvrir l'adresse en github.io, saisir `HOMI_CODE`, puis créer la famille ou reprendre une sauvegarde `.homi`.
 
-Render garde sept jours d'instantanés du disque. Télécharger de temps en temps une sauvegarde `.homi` reste conseillé.
-Après un déménagement, ne laissez pas tourner l'ancienne installation : les jetons Pronote ne servent qu'une fois et les deux se déconnecteraient l'une l'autre.
+Ne changez jamais `HOMI_KEY` : elle déchiffre les documents et les accès scolaires. `data/` n'est jamais envoyé sur GitHub.
 
-Autre hébergeur : il faut un seul serveur permanent, un disque, HTTPS, et les variables `HOMI_EN_LIGNE=1`, `HOMI_DATA`, `HOMI_KEY` et `HOMI_CODE`. La limite d'essais de connexion lit l'adresse du visiteur dans `CF-Connecting-IP`, à n'utiliser que derrière un proxy qui l'impose.
+- Écrans mis à jour toutes les 20 secondes. L'école est relevée tous les quarts d'heure par la base elle-même (`pg_cron`).
+- Documents limités à 100 Mo au total, 10 Mo chacun.
+- L'offre gratuite de Supabase ne fait pas de sauvegarde : téléchargez-en une régulièrement (Famille, Sauvegarde). Elle met en pause un projet inutilisé pendant une semaine, après un courriel.
+- Après un déménagement, ne laissez pas tourner l'ancienne installation : les jetons Pronote ne servent qu'une fois et les deux se déconnecteraient l'une l'autre.
+- Après une modification du serveur, relancer l'étape 2. Les pages se republient à chaque envoi sur `main`.
 
 ## École
 

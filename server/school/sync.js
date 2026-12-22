@@ -1,115 +1,117 @@
 import { EcoleDirecte } from './ecoledirecte.js';
 import { Pronote } from './pronote.js';
 import { SchoolError, SchoolChallenge } from './common.js';
-import { newId } from '../db.js';
-import { today } from '../../public/js/dates.js';
+import { newId } from '../crypto.js';
+import { today, clock } from '../../public/js/dates.js';
 
-const EVERY = 15 * 60e3, MAX_NEWS = 60;
-export function schoolService(store, notify, extra = {}) {
+const EVERY = 15 * 60e3, MAX_NEWS = 60, LEASE = 3 * 60e3;
+// `defer` : garde le serveur éveillé jusqu'à la fin d'un travail lancé après la réponse.
+export function schoolService(store, notify, extra = {}, defer = () => {}) {
   const providers = { ecoledirecte: (s) => new EcoleDirecte(s), pronote: (s) => new Pronote(s), ...extra };
-  const flows = new Map(), busy = new Map(); let closing = false;
+  const busy = new Map(); let closing = false;
   const saveSecret = (id) => (s) => store.run('UPDATE school_accounts SET secret=? WHERE id=?', store.sealJson(s), id);
 
-  function register(provider, client, students, label, replace) {
-    const id = replace || newId();
-    store.tx(() => {
-      if (replace) store.run(`UPDATE school_accounts SET secret=?, status='ok', message=NULL, label=?, retry_at=NULL WHERE id=?`, store.sealJson(client.secret()), label, id);
-      else store.run('INSERT INTO school_accounts VALUES(?,?,?,?,?,?,?,?)', id, provider, label, store.sealJson(client.secret()), 'ok', null, null, null);
+  async function register(provider, client, students, label, replace) {
+    const id = replace || newId(), secret = store.sealJson(client.secret());
+    await store.tx(async (t) => {
+      if (replace) await t.run(`UPDATE school_accounts SET secret=?, status='ok', message=NULL, label=?, retry_at=NULL WHERE id=?`, secret, label, id);
+      else await t.run(`INSERT INTO school_accounts(id,provider,label,secret,status) VALUES(?,?,?,?,'ok')`, id, provider, label, secret);
       for (const s of students) {
-        const old = store.get('SELECT id FROM students WHERE account=? AND (ext=? OR name=?)', id, s.ext, s.name);
-        if (old) store.run('UPDATE students SET ext=?, name=?, class=?, school=? WHERE id=?', s.ext, s.name, s.class, s.school, old.id);
+        const old = await t.get('SELECT id FROM students WHERE account=? AND (ext=? OR name=?)', id, s.ext, s.name);
+        if (old) await t.run('UPDATE students SET ext=?, name=?, class=?, school=? WHERE id=?', s.ext, s.name, s.class, s.school, old.id);
         else {
           // Rattachement automatique si le prénom correspond à un membre de la famille.
           const flat = (x) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
           const words = flat(s.name).split(/[\s-]+/);
-          const hits = store.all('SELECT id, name FROM members').filter((m) => words.includes(flat(m.name).split(/[\s-]+/)[0]));
-          store.run('INSERT INTO students VALUES(?,?,?,?,?,?,?,NULL)', newId(), id, s.ext, s.name, s.class, s.school, hits.length === 1 ? hits[0].id : null);
+          const hits = (await t.all('SELECT id, name FROM members')).filter((m) => words.includes(flat(m.name).split(/[\s-]+/)[0]));
+          await t.run('INSERT INTO students VALUES(?,?,?,?,?,?,?,NULL)', newId(), id, s.ext, s.name, s.class, s.school, hits.length === 1 ? hits[0].id : null);
         }
       }
     });
-    sync(id).catch(() => {});
+    defer(sync(id).catch(() => {}));
     return { account: id };
   }
   async function guarded(owner, provider, client, label, replace, run) {
-    let id = null;
     try { await run(); }
     catch (e) {
       if (!(e instanceof SchoolChallenge)) throw e;
-      id = newId();
-      for (const [k, f] of flows) if (f.until < Date.now()) flows.delete(k);
-      flows.set(id, { owner, provider, client, label, replace, resume: e.resume, until: Date.now() + 6e5 });
+      const id = newId();
+      await store.run('DELETE FROM flows WHERE until<?', Date.now());
+      await store.run('INSERT INTO flows VALUES(?,?,?,?)', id, owner, store.sealJson({ provider, label, replace, secret: client.secret(), state: e.state }), Date.now() + 6e5);
       return { flow: id, challenge: e.challenge };
     }
     const students = provider === 'pronote' ? client.students() : client.secret().students;
     return register(provider, client, students, label, replace);
   }
-  const connect = (owner, provider, secret, label, replace) => {
-    if (!providers[provider]) throw new SchoolError('Service scolaire inconnu.');
-    if (replace && !store.get('SELECT 1 FROM school_accounts WHERE id=? AND provider=?', replace, provider)) throw new SchoolError('Ce compte n’existe plus.');
+  const connect = async (owner, provider, secret, label, replace) => {
+    if (!Object.hasOwn(providers, provider)) throw new SchoolError('Service scolaire inconnu.');
+    if (replace && !(await store.get('SELECT 1 FROM school_accounts WHERE id=? AND provider=?', replace, provider))) throw new SchoolError('Ce compte n’existe plus.');
     const client = providers[provider](secret);
     return guarded(owner, provider, client, label, replace, () => client.connect());
   };
-  const answer = (owner, flow, value) => {
-    const f = flows.get(flow);
-    if (!f || f.owner !== owner || f.until < Date.now()) throw new SchoolError('Cette étape a expiré. Recommencez la connexion.');
-    flows.delete(flow);
-    return guarded(owner, f.provider, f.client, f.label, f.replace, () => f.resume(value));
+  const answer = async (owner, flow, value) => {
+    const [row] = await store.all('DELETE FROM flows WHERE id=? AND owner=? AND until>? RETURNING data', flow, owner, Date.now());
+    if (!row) throw new SchoolError('Cette étape a expiré. Recommencez la connexion.');
+    const f = store.openJson(row.data), client = providers[f.provider](f.secret);
+    return guarded(owner, f.provider, client, f.label, f.replace, () => client.answer(f.state, value));
   };
 
   function sync(id) {
     if (closing && !busy.has(id)) return Promise.resolve();
-    if (!busy.has(id)) busy.set(id, run(id).finally(() => { busy.delete(id); notify('school'); }));
+    if (!busy.has(id)) busy.set(id, run(id).finally(() => busy.delete(id)));
     return busy.get(id);
   }
   async function run(id) {
-    const acc = store.get('SELECT * FROM school_accounts WHERE id=?', id);
+    // Une seule synchronisation à la fois par compte, même avec plusieurs serveurs : un jeton Pronote ne sert qu'une fois.
+    const [acc] = await store.all('UPDATE school_accounts SET busy_until=? WHERE id=? AND COALESCE(busy_until,0)<? RETURNING *', Date.now() + LEASE, id, Date.now());
     if (!acc) return;
-    notify('school');
+    await notify('school');
     try {
       const client = providers[acc.provider](store.openJson(acc.secret)), save = saveSecret(id);
       const missing = new Set();
-      for (const st of store.all('SELECT * FROM students WHERE account=?', id)) {
+      for (const st of await store.all('SELECT * FROM students WHERE account=?', id)) {
         const old = st.data ? JSON.parse(st.data) : null;
         const data = await client.read(st.ext, old, save);
         data.missing?.forEach((m) => missing.add(m));
-        store.tx(() => {
-          if (!store.get('SELECT 1 FROM students WHERE id=?', st.id)) return; // compte retiré entre-temps
-          store.run('UPDATE students SET data=? WHERE id=?', JSON.stringify(data), st.id);
-          if (old) for (const n of changes(old, data)) store.run('INSERT INTO news(student,type,title,body,at) VALUES(?,?,?,?,?)', st.id, n.type, n.title, n.body, Date.now());
-          store.run('DELETE FROM news WHERE student=? AND id NOT IN (SELECT id FROM news WHERE student=? ORDER BY id DESC LIMIT ?)', st.id, st.id, MAX_NEWS);
+        await store.tx(async (t) => {
+          if (!(await t.get('SELECT 1 FROM students WHERE id=?', st.id))) return; // compte retiré entre-temps
+          await t.run('UPDATE students SET data=? WHERE id=?', JSON.stringify(data), st.id);
+          if (old) for (const n of changes(old, data)) await t.run('INSERT INTO news(student,type,title,body,at) VALUES(?,?,?,?,?)', st.id, n.type, n.title, n.body, Date.now());
+          await t.run('DELETE FROM news WHERE student=? AND id NOT IN (SELECT id FROM news WHERE student=? ORDER BY id DESC LIMIT ?)', st.id, st.id, MAX_NEWS);
         });
       }
-      save(client.secret());
-      store.run(`UPDATE school_accounts SET status='ok', message=?, last_sync=?, retry_at=NULL WHERE id=?`, missing.size ? `Non disponible cette fois : ${[...missing].join(', ')}.` : null, Date.now(), id);
+      await save(client.secret());
+      await store.run(`UPDATE school_accounts SET status='ok', message=?, last_sync=?, retry_at=NULL WHERE id=?`, missing.size ? `Non disponible cette fois : ${[...missing].join(', ')}.` : null, Date.now(), id);
     } catch (e) {
       const ask = e instanceof SchoolChallenge;
       if (!ask && !(e instanceof SchoolError)) console.error('[école]', acc.provider, e.name, e.message);
-      store.run('UPDATE school_accounts SET status=?, message=?, retry_at=? WHERE id=?', ask || e.reconnect ? 'reconnect' : 'error',
+      await store.run('UPDATE school_accounts SET status=?, message=?, retry_at=? WHERE id=?', ask || e.reconnect ? 'reconnect' : 'error',
         ask ? 'École Directe demande de répondre à nouveau à la question de sécurité.' : e instanceof SchoolError ? e.message : 'Erreur inattendue. Nouvel essai bientôt.', e.wait ? Date.now() + e.wait : null, id);
+    } finally {
+      await store.run('UPDATE school_accounts SET busy_until=NULL WHERE id=?', id); await notify('school');
     }
   }
   // `age` : ne relance pas un compte synchronisé il y a moins longtemps que cela.
-  const refresh = (age) => Promise.all(store.all(`SELECT * FROM school_accounts WHERE status<>'reconnect'`)
+  const refresh = async (age) => Promise.all((await store.all(`SELECT * FROM school_accounts WHERE status<>'reconnect'`))
     .filter((a) => (a.retry_at || 0) < Date.now() && Date.now() - (a.last_sync || 0) >= age).map((a) => sync(a.id)));
-  const timer = setInterval(() => { const h = new Date().getHours(); if (h >= 6 && h < 23) refresh(EVERY - 5e3); }, EVERY);
-  timer.unref();
+  const tick = async () => { const h = clock.now().getHours(); if (h >= 6 && h < 23) await refresh(EVERY - 60e3); };
 
-  function snapshot(me) {
-    const parent = me.role === 'parent';
-    const students = store.all('SELECT * FROM students ORDER BY name').filter((s) => parent || s.member === me.id).map((s) => {
-      const done = Object.fromEntries(store.all('SELECT hw, done FROM homework_done WHERE student=?', s.id).map((r) => [r.hw, !!r.done]));
+  async function snapshot(me) {
+    const parent = me.role === 'parent', marks = await store.all('SELECT student, hw, done FROM homework_done');
+    const students = (await store.all('SELECT * FROM students ORDER BY name')).filter((s) => parent || s.member === me.id).map((s) => {
+      const done = Object.fromEntries(marks.filter((r) => r.student === s.id).map((r) => [r.hw, !!r.done]));
       const d = s.data ? JSON.parse(s.data) : null;
       d?.homework?.forEach((h) => { h.done = done[h.id] ?? h.done; });
       return { id: s.id, account: s.account, name: s.name, class: s.class, school: s.school, member: s.member, data: d };
     });
-    const ids = new Set(students.map((s) => s.id));
+    const ids = new Set(students.map((s) => s.id)), accounts = await store.all('SELECT id, provider, label, status, message, last_sync, busy_until FROM school_accounts');
     return {
-      students, news: store.all('SELECT * FROM news ORDER BY id DESC LIMIT 200').filter((n) => ids.has(n.student)).slice(0, 40),
-      accounts: parent ? store.all('SELECT id, provider, label, status, message, last_sync FROM school_accounts').map((a) => ({ ...a, busy: busy.has(a.id) })) : [],
-      lastSync: store.get('SELECT MAX(last_sync) t FROM school_accounts').t,
+      students, news: (await store.all('SELECT * FROM news ORDER BY id DESC LIMIT 200')).filter((n) => ids.has(n.student)).slice(0, 40),
+      accounts: parent ? accounts.map(({ busy_until: b, ...a }) => ({ ...a, busy: (b || 0) > Date.now() })) : [],
+      lastSync: accounts.reduce((m, a) => Math.max(m, a.last_sync || 0), 0) || null,
     };
   }
-  return { connect, answer, sync, refresh, snapshot, idle: () => { closing = true; return Promise.allSettled([...busy.values()]); }, stop: () => clearInterval(timer) };
+  return { connect, answer, sync, refresh, tick, every: EVERY, snapshot, idle: () => { closing = true; return Promise.allSettled([...busy.values()]); } };
 }
 
 export function changes(old, now) {

@@ -1,4 +1,4 @@
-import { html, useState } from '/vendor/preact.js';
+import { html, useState } from '../../vendor/preact.js';
 import { S, of, mc, fmt, cap, birthdays, schoolDay } from '../store.js';
 import { Icon, Seg, Head, Add, Who, Empty, Panel, addItem, editItem, useTab } from '../ui.js';
 import { today, addDays, addMonths, monday, expandEvents, holidays } from '../dates.js';

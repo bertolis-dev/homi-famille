@@ -1,5 +1,5 @@
-import { html, useState, useEffect, useRef } from '/vendor/preact.js';
-import { S, api, act, member, openDialog, closeDialog, of, rel } from './store.js';
+import { html, useState, useEffect, useRef } from '../vendor/preact.js';
+import { S, api, act, member, openDialog, closeDialog, of, rel, openFile } from './store.js';
 import { KINDS } from './schema.js';
 import { today } from './dates.js';
 const P = {
@@ -61,7 +61,7 @@ export const canEdit = (kind) => KINDS[kind].write === 'all' || S.me.role === 'p
 export const addItem = (kind, preset, after) => openDialog(`Ajouter ${KINDS[kind].name}`, () => html`<${ItemForm} kind=${kind} preset=${preset} after=${after} />`);
 export const editItem = (item, after) => canEdit(item.kind) ? openDialog(`Modifier ${KINDS[item.kind].name}`, () => html`<${ItemForm} kind=${item.kind} item=${item} after=${after} />`) : openDialog(item.title, () => html`<${Details} item=${item} />`);
 export function Details({ item }) {
-  const val = (f) => { const v = item[f.key]; if (v === undefined || v === '' || v === false || f.key === 'title') return null; if (f.type === 'member') return member(v)?.name; if (f.type === 'members') return v.map((m) => member(m)?.name).filter(Boolean).join(', '); if (f.type === 'date') return v.split('-').reverse().join('/'); if (f.type === 'money') return `${v / 100} €`; if (f.type === 'file') return html`<a href="/api/files/${v}" target="_blank" rel="noopener">Ouvrir le fichier</a>`; if (f.type === 'ref') return S.items.find((i) => i.id === v)?.title; return f.options ? f.options.find((o) => o[0] === v)?.[1] : v === true ? 'Oui' : v; };
+  const val = (f) => { const v = item[f.key]; if (v === undefined || v === '' || v === false || f.key === 'title') return null; if (f.type === 'member') return member(v)?.name; if (f.type === 'members') return v.map((m) => member(m)?.name).filter(Boolean).join(', '); if (f.type === 'date') return v.split('-').reverse().join('/'); if (f.type === 'money') return `${v / 100} €`; if (f.type === 'file') return html`<button type="button" class="link" onClick=${() => openFile(v)}>Ouvrir le fichier</button>`; if (f.type === 'ref') return S.items.find((i) => i.id === v)?.title; return f.options ? f.options.find((o) => o[0] === v)?.[1] : v === true ? 'Oui' : v; };
   return html`<dl class="stack">${KINDS[item.kind].fields.map((f) => { const x = val(f); return x ? html`<div key=${f.key}><dt class="small soft">${f.label}</dt><dd class="pre">${x}</dd></div>` : null; })}</dl>`;
 }
 export function TaskRow({ t, hideWho }) {

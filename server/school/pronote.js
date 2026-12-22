@@ -47,27 +47,32 @@ export class Pronote {
       if (e instanceof P.SecurityError) return this.security(session, e.handle, save);
       throw explain(e);
     }
-    this.keep(session, r, save);
+    await this.keep(session, r, save);
   }
-  keep(session, r, save) {
+  async keep(session, r, save) {
     this.session = session;
     this.s = { device: this.s.device, url: r.url, kind: r.kind, username: r.username, token: r.token, navigator: r.navigatorIdentifier };
-    save?.(this.s);
+    await save?.(this.s);
   }
   security(session, handle, save) {
-    const L = this.lib;
     if (handle.shouldCustomPassword || handle.shouldCustomDoubleAuth)
       throw new SchoolError('Pronote attend que vous choisissiez votre mode de sécurité. Connectez-vous une fois sur le site Pronote, puis revenez ici.', { reconnect: true });
-    const finish = async (pin) => {
-      try {
-        if (handle.shouldEnterPIN && !(await L.securityCheckPIN(session, pin))) throw new SchoolError('Code PIN Pronote incorrect.', { reconnect: true });
-        await L.securitySave(session, handle, { pin: handle.shouldEnterPIN ? pin : undefined, deviceName: 'HOMI' });
-        const { authentication, identity, initialUsername } = handle.context;
-        this.keep(session, await L.finishLoginManually(session, authentication, identity, initialUsername), save);
-      } catch (e) { throw explain(e); }
-    };
-    if (!handle.shouldEnterPIN) return finish();
-    throw new SchoolChallenge({ type: 'pin', question: 'Saisissez le code PIN de sécurité de votre compte Pronote.' }, finish);
+    if (!handle.shouldEnterPIN) return this.finish(session, handle, undefined, save);
+    throw new SchoolChallenge({ type: 'pin', question: 'Saisissez le code PIN de sécurité de votre compte Pronote.' },
+      pack({ information: session.information, instance: session.instance, handle: { shouldEnterPIN: true, context: handle.context } }));
+  }
+  async answer(state, pin) {
+    const { handle, ...rest } = unpack(state);
+    await this.finish(Object.assign(this.lib.createSessionHandle(), rest), handle, String(pin ?? ''));
+  }
+  async finish(session, handle, pin, save) {
+    const L = this.lib;
+    try {
+      if (handle.shouldEnterPIN && !(await L.securityCheckPIN(session, pin))) throw new SchoolError('Code PIN Pronote incorrect.', { reconnect: true });
+      await L.securitySave(session, handle, { pin, deviceName: 'HOMI' });
+      const { authentication, identity, initialUsername } = handle.context;
+      await this.keep(session, await L.finishLoginManually(session, authentication, identity, initialUsername), save);
+    } catch (e) { throw explain(e); }
   }
   async connect(save) { await this.start(save); return this.students(); }
   students() { return this.session.user.resources.map((r) => ({ ext: String(r.id), name: r.name, class: r.className || '', school: r.establishmentName || '' })); }
@@ -116,6 +121,9 @@ export class Pronote {
   }
   secret() { return this.s; }
 }
+// La session en attente contient des dates, que JSON ne sait pas relire seul.
+const pack = (o) => JSON.stringify(o, function (k, v) { return this[k] instanceof Date ? { $date: +this[k] } : v; });
+const unpack = (s) => JSON.parse(s, (k, v) => (v && typeof v === 'object' && '$date' in v ? new Date(v.$date) : v));
 const digest = (...a) => crypto.createHash('sha1').update(a.join('|')).digest('base64url').slice(0, 16);
 function addOverview(r, period, o) {
   if (points(o.overallAverage) !== null) r.overall.push({ period, avg: points(o.overallAverage), classAvg: points(o.classAverage) });

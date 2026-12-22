@@ -1,0 +1,30 @@
+# Publie les pages de HOMI. Ne fait rien tant que la variable HOMI_API (adresse du serveur Supabase) n'existe pas.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  publier:
+    if: vars.HOMI_API != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node scripts/pages.mjs "$HOMI_API"
+        env: { HOMI_API: '${{ vars.HOMI_API }}' }
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: _site }
+      - id: pages
+        uses: actions/deploy-pages@v5

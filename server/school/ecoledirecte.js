@@ -47,14 +47,16 @@ export class EcoleDirecte {
     const r = await this.post('/connexion/doubleauth.awp', {}, { verbe: 'get' });
     if (r.code !== 200) throw new SchoolError('La question de sécurité d’École Directe est indisponible. Réessayez plus tard.');
     const raw = r.data.propositions;
-    throw new SchoolChallenge({ type: 'choice', question: plain(b64(r.data.question)), choices: raw.map((c) => plain(b64(c))) }, async (answer) => {
-      if (raw[answer] === undefined) throw new SchoolError('Réponse invalide.');
-      const a = await this.post('/connexion/doubleauth.awp', { choix: raw[answer] }, { verbe: 'post' });
-      if (a.code !== 200) throw new SchoolError('Mauvaise réponse à la question de sécurité. Recommencez la connexion.', { reconnect: true });
-      this.s.cn = a.data.cn; this.s.cv = a.data.cv;
-      try { await this.login(); }
-      catch (e) { if (e instanceof SchoolChallenge) throw new SchoolError('École Directe n’a pas validé la vérification. Réessayez dans quelques minutes.', { reconnect: true }); throw e; }
-    });
+    throw new SchoolChallenge({ type: 'choice', question: plain(b64(r.data.question)), choices: raw.map((c) => plain(b64(c))) }, { raw, twofa: this.twofa, gtk: this.gtk });
+  }
+  async answer({ raw, twofa, gtk }, n) {
+    if (raw[n] === undefined) throw new SchoolError('Réponse invalide.');
+    this.twofa = twofa; this.gtk = gtk;
+    const a = await this.post('/connexion/doubleauth.awp', { choix: raw[n] }, { verbe: 'post' });
+    if (a.code !== 200) throw new SchoolError('Mauvaise réponse à la question de sécurité. Recommencez la connexion.', { reconnect: true });
+    this.s.cn = a.data.cn; this.s.cv = a.data.cv;
+    try { await this.login(); }
+    catch (e) { if (e instanceof SchoolChallenge) throw new SchoolError('École Directe n’a pas validé la vérification. Réessayez dans quelques minutes.', { reconnect: true }); throw e; }
   }
   // Compte famille : les enfants sont dans profile.eleves. Compte élève : c'est lui-même.
   findStudents(accounts) {
