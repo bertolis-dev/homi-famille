@@ -8,7 +8,7 @@ function One({ l }) {
   const send = async (e) => { e.preventDefault(); if (txt.trim() && await act(() => api('POST', 'items/entry', { list: l.id, title: txt }))) setTxt(''); };
   return html`<${Panel} icon=${l.private ? 'lock' : 'list'} title=${l.title} action=${html`<button class="link" onClick=${() => editItem(l)}>Modifier</button>`}>
     ${l.private && html`<p class="small soft">Visible par les parents seulement</p>`}
-    <ul class="list">${rows.map((e) => html`<li key=${e.id} class=${e.done ? 'done' : ''}><input type="checkbox" class="check" checked=${!!e.done} aria-label=${e.title} onChange=${() => quick(e, { done: !e.done }, () => api('PATCH', `items/${e.id}`, { done: !e.done }))} /><button class="open" onClick=${() => editItem(e)}><b>${e.title}</b>${e.note && html`<div class="small soft pre">${e.note}</div>`}</button></li>`)}</ul>
+    <ul class="list">${rows.map((e) => html`<li key=${e.id} class=${e.done ? 'done' : ''}><input type="checkbox" class="check" checked=${!!e.done} aria-label=${e.title} onChange=${() => quick(e, { done: !e.done }, (v) => api('PATCH', `items/${e.id}`, v))} /><button class="open" onClick=${() => editItem(e)}><b>${e.title}</b>${e.note && html`<div class="small soft pre">${e.note}</div>`}</button></li>`)}</ul>
     <form class="quick" style="margin:8px 0 0" onSubmit=${send}><input value=${txt} onInput=${(e) => setTxt(e.target.value)} placeholder="Ajouter une ligne" aria-label=${`Ajouter à ${l.title}`} /><button class="btn">Ajouter</button></form>
     ${done > 0 && html`<button class="link small" onClick=${() => act(async () => { for (const e of all.filter((x) => x.done)) await api('DELETE', `items/${e.id}`); })}>Retirer ${done > 1 ? `les ${done} lignes cochées` : 'la ligne cochée'}</button>`}<//>`;
 }

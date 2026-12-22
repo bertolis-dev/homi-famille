@@ -212,3 +212,7 @@ dialog:not([open]){display:none}dialog.simple[open]{display:block;position:fixed
 .i-car{--a:#5b7488}.i-paw{--a:#a9694c}
 [data-theme=sombre] .i-car{--a:#a5bccd}[data-theme=sombre] .i-paw{--a:#dfa88f}
 .sheet{display:grid;gap:14px}.sheet .big small{font-size:1rem}.facts{display:grid;gap:10px;margin:0}.facts dd{margin:0;overflow-wrap:anywhere}
+.i-contacts{--a:#3b7f86}[data-theme=sombre] .i-contacts{--a:#86c4ca}
+.narrow{max-width:640px}.name{font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere;margin:0}.reach{display:flex;gap:10px}.reach a{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:5px;padding:12px 4px;border-radius:14px;background:var(--tint);color:var(--main-d);text-decoration:none;font-weight:600;font-size:.8125rem}.reach .i{width:22px;height:22px}
+.person{flex:1 1 0;min-width:0;gap:12px;text-decoration:none;color:inherit}.person .grow{min-width:0;overflow-wrap:anywhere}.person .grow>*{display:block}.person .face,.sheet .face{flex:none}.callme{flex:none;gap:8px}
+@media(max-width:560px){.callme .num{display:none}.callme{width:44px;padding:0;justify-content:center}}

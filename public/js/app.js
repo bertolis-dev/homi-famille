@@ -9,6 +9,7 @@ import { Tasks } from './pages/tasks.js';
 import { Shopping, Meals } from './pages/kitchen.js';
 import { Budget } from './pages/budget.js';
 import { House, Trips } from './pages/house.js';
+import { Contacts } from './pages/contacts.js';
 import { Cars, Pets } from './pages/suivi.js';
 import { School } from './pages/school.js';
 import { Lists } from './pages/lists.js';
@@ -17,7 +18,7 @@ import { Settings } from './pages/settings.js';
 import { Profile } from './profil.js';
 import { Gate, Hello, Recovery, Brand } from './pages/entree.js';
 import { Party, partyOnce } from './fete.js';
-const NAV = [['', 'Accueil', 'home', Home], ['agenda', 'Agenda', 'agenda', Agenda], ['ecole', 'École', 'school', School], ['taches', 'Tâches', 'tasks', Tasks], ['courses', 'Courses', 'cart', Shopping], ['repas', 'Repas', 'meal', Meals], ['listes', 'Listes', 'list', Lists], ['budget', 'Budget', 'money', Budget], ['maison', 'Maison', 'house', House], ['voiture', 'Voiture', 'car', Cars], ['animaux', 'Animaux', 'paw', Pets], ['voyages', 'Voyages', 'trip', Trips], ['famille', 'Famille', 'family', Family], ['parametres', 'Paramètres', 'gear', Settings]];
+const NAV = [['', 'Accueil', 'home', Home], ['agenda', 'Agenda', 'agenda', Agenda], ['ecole', 'École', 'school', School], ['taches', 'Tâches', 'tasks', Tasks], ['courses', 'Courses', 'cart', Shopping], ['repas', 'Repas', 'meal', Meals], ['listes', 'Listes', 'list', Lists], ['budget', 'Budget', 'money', Budget], ['maison', 'Maison', 'house', House], ['contacts', 'Contacts', 'contacts', Contacts], ['voiture', 'Voiture', 'car', Cars], ['animaux', 'Animaux', 'paw', Pets], ['voyages', 'Voyages', 'trip', Trips], ['famille', 'Famille', 'family', Family], ['parametres', 'Paramètres', 'gear', Settings]];
 const label = (n) => (n[0] === 'budget' && !isParent() ? 'Argent de poche' : n[1]);
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 const link = (n, cur) => html`<a key=${n[0]} href=${`#/${n[0]}`} aria-current=${cur === n[0] ? 'page' : undefined}><${Icon} n=${n[2]} /><span>${label(n)}</span></a>`;
@@ -46,7 +47,7 @@ function App() {
   if (S.recovery) return html`<${Recovery} />${Toast}`;
   if (S.hello) return html`<${Hello} />${Toast}`;
   const Page = n[3];
-  return html`${S.demo && html`<div class="demo">Démonstration : famille et notes fictives.</div>`}<div class="shell"><nav class="rail" aria-label="Navigation principale"><${Brand} />${NAV.slice(0, 12).map((x) => link(x, n[0]))}<div class="foot">${link(NAV[12], n[0])}</div></nav>
+  return html`${S.demo && html`<div class="demo">Démonstration : famille et notes fictives.</div>`}<div class="shell"><nav class="rail" aria-label="Navigation principale"><${Brand} />${NAV.slice(0, 13).map((x) => link(x, n[0]))}<div class="foot">${link(NAV[13], n[0])}</div></nav>
     <main><div class="top"><${Brand} /><button class="find" aria-keyshortcuts="Control+K" onClick=${command}><${Icon} n="search" /><span>Rechercher ou ajouter</span></button><${Profile} /></div>${S.offline && html`<div class="alert" role="status">Pas de connexion. Voici la dernière version connue ; les changements reprendront au retour du réseau.</div>`}<${Safe} key=${r.join('/')}><${Page} key=${n[0] === 'maison' ? r.join('/') : n[0]} id=${r[1]} /><//></main></div>
     <nav class="tabbar" aria-label="Navigation">${[0, 1, 2, 4].map((i) => link(NAV[i], n[0]))}<a href="#" aria-current=${[0, 1, 2, 4].includes(NAV.indexOf(n)) ? undefined : 'page'} onClick=${(e) => { e.preventDefault(); openDialog('Plus', More); }}><${Icon} n="more" />Plus</a></nav>
     <${Dialog} />${S.party && html`<${Party} />`}${Toast}`;

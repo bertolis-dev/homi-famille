@@ -34,8 +34,9 @@ let timer;
 export const toast = (t, undo) => { S.toast = t; S.undo = undo || null; bump(); clearTimeout(timer); timer = setTimeout(() => { S.toast = S.undo = null; bump(); }, undo ? 7000 : 3800); };
 // Lance une action et signale l'échec ; le serveur prévient ensuite tous les écrans.
 export const act = async (fn, ok) => { try { const r = await fn(); if (ok) toast(ok); return r ?? true; } catch (e) { toast(e.message); return false; } };
+// `fn` reçoit la nouvelle valeur : l’objet, lui, est déjà modifié quand elle s’exécute.
 // Montre le changement tout de suite, sans attendre le serveur ; s'il refuse, on revient en arrière.
-export const quick = async (x, change, fn, ok) => { const old = Object.fromEntries(Object.keys(change).map((k) => [k, x[k]])); Object.assign(x, change); bump(); const r = await act(fn, ok); if (!r) { Object.assign(x, old); bump(); } return r; };
+export const quick = async (x, change, fn, ok) => { const old = Object.fromEntries(Object.keys(change).map((k) => [k, x[k]])); Object.assign(x, change); bump(); const r = await act(() => fn(change), ok); if (!r) { Object.assign(x, old); bump(); } return r; };
 export const openDialog = (title, view) => { S.dialog = { title, view }; bump(); };
 export const closeDialog = () => { S.dialog = null; bump(); };
 export const loadItems = async () => { S.items = await api('GET', 'items'); bump(); keep(); };

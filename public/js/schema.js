@@ -60,8 +60,9 @@ export const KINDS = {
     f('type', 'Type', 'select', { ...half, options: opt(['Vaccin', 'Allergie', 'Traitement', 'Consultation', 'Ordonnance', 'Mesure', 'Autre']) }),
     f('date', 'Date', 'date', half), f('next', 'Prochain rappel', 'date', half), f('file', 'Fichier', 'file'), f('note', 'Note', 'long')] },
   contact: { name: 'un contact', read: 'all', write: 'parents', fields: [
-    f('title', 'Nom', 'text', req), f('type', 'Rôle', 'select', { options: opt(['Médecin', 'École', 'Garde', 'Famille', 'Voisin', 'Artisan', 'Activité', 'Urgence', 'Autre']) }),
-    f('phone', 'Téléphone', 'tel', half), f('email', 'E-mail', 'email', half), f('address', 'Adresse'), f('note', 'Note', 'long')] },
+    f('title', 'Nom', 'text', req), f('job', 'Métier', 'text', half), f('type', 'Catégorie', 'select', { ...half, options: opt(['Médecin', 'École', 'Garde', 'Famille', 'Voisin', 'Artisan', 'Activité', 'Commerce', 'Administration', 'Urgence', 'Autre']) }),
+    f('phone', 'Téléphone', 'tel', half), f('phone2', 'Autre téléphone', 'tel', half), f('address', 'Adresse'), f('email', 'E-mail', 'email', half), f('hours', 'Horaires', 'text', half),
+    f('member', 'Concerne', 'member', { empty: 'Toute la famille' }), f('favorite', 'Garder en haut de la liste', 'bool'), f('note', 'Note', 'long')] },
   vehicle: { name: 'un véhicule', read: 'all', write: 'parents', fields: [
     f('title', 'Nom ou modèle', 'text', req), f('type', 'Type', 'select', { ...half, options: opt(['Voiture', 'Moto', 'Scooter', 'Utilitaire', 'Camping-car', 'Vélo', 'Autre']) }),
     f('plate', 'Immatriculation', 'text', half), f('fuel', 'Énergie', 'select', { ...half, options: [['', 'Non précisée'], ...opt(['Essence', 'Diesel', 'Hybride', 'Électrique', 'GPL', 'Autre'])] }), f('km', 'Kilométrage', 'number', half),

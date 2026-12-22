@@ -24527,10 +24527,15 @@ var KINDS = {
   ] },
   contact: { name: "un contact", read: "all", write: "parents", fields: [
     f2("title", "Nom", "text", req),
-    f2("type", "Rôle", "select", { options: opt(["Médecin", "École", "Garde", "Famille", "Voisin", "Artisan", "Activité", "Urgence", "Autre"]) }),
+    f2("job", "Métier", "text", half),
+    f2("type", "Catégorie", "select", { ...half, options: opt(["Médecin", "École", "Garde", "Famille", "Voisin", "Artisan", "Activité", "Commerce", "Administration", "Urgence", "Autre"]) }),
     f2("phone", "Téléphone", "tel", half),
-    f2("email", "E-mail", "email", half),
+    f2("phone2", "Autre téléphone", "tel", half),
     f2("address", "Adresse"),
+    f2("email", "E-mail", "email", half),
+    f2("hours", "Horaires", "text", half),
+    f2("member", "Concerne", "member", { empty: "Toute la famille" }),
+    f2("favorite", "Garder en haut de la liste", "bool"),
     f2("note", "Note", "long")
   ] },
   vehicle: { name: "un véhicule", read: "all", write: "parents", fields: [
