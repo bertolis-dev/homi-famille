@@ -41,7 +41,7 @@ export const KINDS = {
     f('spot', 'Emplacement', 'select', { ...half, options: opt(['Placards', 'Réfrigérateur', 'Congélateur', 'Cave', 'Salle de bains', 'Garage']) }), f('expires', 'À consommer avant', 'date', half)] },
   expense: { name: 'une dépense', read: 'parents', write: 'parents', fields: [
     f('title', 'Dépense', 'text', req), f('amount', 'Montant (€)', 'money', { ...req, ...half }), f('date', 'Date', 'date', { ...req, ...half }),
-    f('category', 'Catégorie', 'select', { ...half, options: opt(SPEND) }), f('by', 'Payée par', 'member', half)] },
+    f('category', 'Catégorie', 'select', { ...half, options: opt(SPEND) }), f('by', 'Payée par', 'member', { ...half, empty: 'Non précisé' })] },
   bill: { name: 'une dépense régulière', read: 'parents', write: 'parents', fields: [
     f('title', 'Nom', 'text', req), f('amount', 'Montant (€)', 'money', { ...req, ...half }),
     f('repeat', 'Fréquence', 'select', { ...half, options: REPEAT.slice(4) }), f('date', 'Première échéance', 'date', { ...req, ...half }),

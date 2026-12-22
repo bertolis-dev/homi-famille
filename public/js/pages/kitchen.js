@@ -1,7 +1,6 @@
 import { html, useState } from '../../vendor/preact.js';
 import { S, of, act, api, fmt, cap, openDialog, closeDialog, quick } from '../store.js';
 import { IDEAS } from '../recettes.js';
-import { Dish } from '../dessins.js';
 import { Seg, Head, Step, Add, Empty, Panel, Icon, addItem, editItem, useTab } from '../ui.js';
 import { AISLES } from '../schema.js';
 import { flat, aisleOf, parseItem } from '../courses.js';
@@ -35,5 +34,5 @@ export function Meals() {
   return html`<${Head} title="Repas"><${Seg} label="Vue" value=${tab} set=${setTab} options=${[['semaine', 'Menus'], ['recettes', 'Recettes']]} />${tab === 'recettes' && html`<${Add} onClick=${() => addItem('recipe')}>Nouvelle recette<//>`}<//>
     ${tab === 'semaine' ? html`<div class="tools"><div class="row"><b>Du ${fmt.short(from)} au ${fmt.short(days[6])}</b><${Step} unit="Semaine" step=${(n) => setFrom(addDays(from, 7 * n))} /></div><div class="row wrap">${recipes.length > 0 && freeEve.length > 0 && html`<button class="btn" onClick=${fill}><${Icon} n="star" />Compléter la semaine</button>`}${!wk.length && last.length > 0 && html`<button class="btn" onClick=${copy}>Reprendre la semaine d’avant</button>`}${linked.length > 0 && html`<button class="btn" onClick=${() => toShop(linked)}><${Icon} n="cart" />Ingrédients vers les courses</button>`}</div></div>
       <div class="slots">${days.map((d) => html`<div key=${d} class=${d === today() ? 'today' : ''}><h3><span>${cap(fmt.dow(d))}</span> ${fmt.short(d).split(' ').slice(1).join(' ')}</h3>${['Midi', 'Soir'].map((s) => { const m = wk.find((x) => x.date === d && x.slot === s); return html`<button key=${s} class="slot ${m ? '' : 'none'}" onClick=${() => (m ? editItem(m) : addItem('meal', { date: d, slot: s }))}><small>${s}</small>${m ? html`<b>${m.title}</b>` : html`<span class="row"><${Icon} n="plus" />Prévoir</span>`}</button>`; })}</div>`)}</div>`
-      : recipes.length ? html`<div class="cards">${recipes.map((r) => html`<button key=${r.id} class="card art" onClick=${() => show(r)}><${Dish} t=${r.title} /><h3>${r.title}</h3><span class="small soft">${[r.minutes && `${r.minutes} min`, r.servings && `${r.servings} portions`].filter(Boolean).join(' · ')}</span></button>`)}</div>${Ideas}` : html`<section class="panel"><${Empty} icon="meal" title="Vos recettes de tous les jours">Leurs ingrédients partent en un geste sur la liste de courses.<//></section>${Ideas}`}`;
+      : recipes.length ? html`<div class="cards">${recipes.map((r) => html`<button key=${r.id} class="card dish" onClick=${() => show(r)}><${Icon} n="meal" /><h3>${r.title}</h3><span class="small soft">${[r.minutes && `${r.minutes} min`, r.servings && `${r.servings} portions`].filter(Boolean).join(' · ')}</span></button>`)}</div>${Ideas}` : html`<section class="panel"><${Empty} icon="meal" title="Vos recettes de tous les jours">Leurs ingrédients partent en un geste sur la liste de courses.<//></section>${Ideas}`}`;
 }

@@ -9,8 +9,8 @@ export function Profile() {
   useEffect(() => {
     if (!open) return;
     const out = (e) => { if (!box.current?.contains(e.target)) setOpen(false); }, key = (e) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
-    addEventListener('pointerdown', out); addEventListener('focusin', out); addEventListener('keydown', key);
-    return () => { removeEventListener('pointerdown', out); removeEventListener('focusin', out); removeEventListener('keydown', key); };
+    addEventListener('pointerdown', out); addEventListener('focusin', out); addEventListener('keydown', key); addEventListener('hashchange', close);
+    return () => { removeEventListener('pointerdown', out); removeEventListener('focusin', out); removeEventListener('keydown', key); removeEventListener('hashchange', close); };
   }, [open]);
   if (!m) return null;
   const close = () => setOpen(false);

@@ -24485,7 +24485,7 @@ var KINDS = {
     f2("amount", "Montant (€)", "money", { ...req, ...half }),
     f2("date", "Date", "date", { ...req, ...half }),
     f2("category", "Catégorie", "select", { ...half, options: opt(SPEND) }),
-    f2("by", "Payée par", "member", half)
+    f2("by", "Payée par", "member", { ...half, empty: "Non précisé" })
   ] },
   bill: { name: "une dépense régulière", read: "parents", write: "parents", fields: [
     f2("title", "Nom", "text", req),

@@ -2,7 +2,7 @@
 import { html, useState } from '../../vendor/preact.js';
 import { S, api, loadState, bump, ageOf, act } from '../store.js';
 import { Icon, Face, Panel } from '../ui.js';
-import { Scene } from '../scene.js';
+import { Ridge } from '../scene.js';
 import { today } from '../dates.js';
 import { MemberForm, roleName } from './family.js';
 export const Brand = () => html`<div class="brand"><img src="icone.svg" alt="" />HOMI</div>`;
@@ -26,7 +26,7 @@ export function Gate() {
     setBusy(false);
   };
   const [title, sub, ok] = TEXT[mode], fresh = mode === 'new' || mode === 'lost';
-  return html`<div class="gate"><aside><${Brand} /><div><h1>Qui fait quoi, quand, et avec qui.</h1><p>Agenda, école, courses, repas, budget et papiers de toute la famille, tenus à jour ensemble.</p></div><${Scene} when="jour" /></aside>
+  return html`<div class="gate"><aside><${Brand} /><div><h1>Qui fait quoi, quand, et avec qui.</h1><p>Agenda, école, courses, repas, budget et papiers de toute la famille, tenus à jour ensemble.</p></div><${Ridge} /></aside>
     <section><form class="form" key=${mode} onSubmit=${go}><div><h2>${title}</h2><p class="soft">${sub}</p></div>
       ${mode === 'new' && [f('name', 'Votre prénom', { autocomplete: 'given-name', half: true }), f('family', 'Nom de la famille', { autocomplete: 'family-name', half: true }), f('birth', 'Votre date de naissance', { type: 'date', min: '1900-01-01', max: today(), autocomplete: 'bday' })]}
       ${mode === 'backup' && html`<label class="f"><span>Fichier .homi</span><input type="file" required accept=".homi" onChange=${(e) => setFile(e.target.files[0])} /></label>`}
@@ -45,7 +45,7 @@ export function CodeCard({ code, done, label = 'Continuer' }) {
 export const Recovery = () => html`<div class="steps"><${Brand} /><${Panel} title="Votre code de secours"><${CodeCard} code=${S.recovery} done=${() => { S.recovery = null; bump(); }} /><//></div>`;
 export function Hello() {
   const [n, setN] = useState(0), end = () => { S.hello = false; bump(); };
-  return html`<div class="steps wide"><${Brand} /><div class="sky"><${Scene} members=${S.members} when="jour" /></div><h1>Qui vit à la maison ?</h1><p class="soft">Chaque personne a sa fenêtre, sa couleur et ses droits. Vous pourrez tout changer dans Famille.</p>
+  return html`<div class="steps wide"><${Brand} /><div class="sky"><${Ridge} /></div><h1>Qui vit à la maison ?</h1><p class="soft">Chaque personne a sa couleur et ses droits. Vous pourrez tout changer dans Famille.</p>
     <ul class="people">${S.members.map((m) => html`<li key=${m.id}><${Face} m=${m} /><span><b>${m.name}</b><small>${roleName(m)}${m.birth ? `, ${ageOf(m.birth)}` : ''}</small></span></li>`)}</ul>
     <${Panel} title=${n ? 'Ajouter une autre personne' : 'Ajouter une personne'}><${MemberForm} key=${n} ok="Ajouter" done=${async () => { await loadState(); setN(n + 1); }} /><//>
     <button class="btn tall" onClick=${end}><${Icon} n="home" />${S.members.length > 1 ? 'Entrer dans la maison' : 'Plus tard, entrer dans la maison'}</button></div>`;

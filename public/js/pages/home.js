@@ -3,8 +3,8 @@ import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays,
 import { Icon, Who, Face, Empty, Panel, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';
 import { RoutineList } from './tasks.js';
-import { Scene, phase } from '../scene.js';
-import { PartyBanner, feted } from '../fete.js';
+import { Ridge, phase } from '../scene.js';
+import { PartyBanner } from '../fete.js';
 import { command } from '../chercher.js';
 import { Start } from '../depart.js';
 
@@ -55,7 +55,7 @@ export function Home() {
   const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event'), day, day).length;
   const sum = [!shift && (tasks.length ? many(tasks.length, 'chose à faire', 'choses à faire')  : 'rien d’urgent'), meets > 0 && many(meets, 'rendez-vous', 'rendez-vous'), hw.length > 0 && many(hw.length, 'devoir à venir', 'devoirs à venir')].filter(Boolean).join(', ') || 'rien de prévu';
   const soon = S.members.filter((m) => m.birth).map((m) => ({ m, ...nextBirthday(m) })).filter((b) => b.days > 0 && b.days <= 30 && b.age > 0).sort((a, b) => a.days - b.days)[0];
-  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.id !== S.me.id ? `${soon.m.name} fête ses` : isParent() ? 'Vous fêtez vos' : 'Tu fêtes tes'} ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${command} /></div></div><${Scene} members=${S.members} when=${now} party=${feted().length > 0} /></header>
+  return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.id !== S.me.id ? `${soon.m.name} fête ses` : isParent() ? 'Vous fêtez vos' : 'Tu fêtes tes'} ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${command} /></div></div><${Ridge} when=${now} /></header>
     <${PartyBanner} /><${Start} />
     <section class="panel" aria-label="La journée">${(hol || vac) && html`<p class="small" style="margin-bottom:10px"><span class="tag sun">${hol || vac.title}</span></p>`}<${Day} day=${day} /></section>
     <div class="cols"><div class="stack">
