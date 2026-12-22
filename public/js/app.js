@@ -49,4 +49,15 @@ function App() {
 if (API && window.top !== window) throw new Error('HOMI ne s’ouvre pas dans une autre page.');
 render(html`<${App} />`, document.getElementById('app'));
 start();
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+// Une nouvelle version publiée s'installe d'elle-même, mais jamais pendant une saisie.
+let fresh = false, typed = false;
+const renew = () => { if (fresh && !typed && !S.dialog && !S.recovery && !S.hello) { fresh = false; location.reload(); } };
+addEventListener('input', () => { typed = true; });
+addEventListener('hashchange', () => { typed = false; renew(); });
+const sw = navigator.serviceWorker;
+if (sw) {
+  const mine = new URL(import.meta.url).searchParams.get('v');
+  sw.addEventListener('message', (e) => { if (mine && e.data?.version && e.data.version !== mine) { fresh = true; renew(); } });
+  sw.startMessages();
+  sw.register('sw.js').then((r) => { const look = () => { if (!document.hidden) { renew(); r.update().catch(() => {}); } }; document.addEventListener('visibilitychange', look); setInterval(look, 18e5); }).catch(() => {});
+}
