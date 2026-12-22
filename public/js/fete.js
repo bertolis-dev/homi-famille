@@ -1,7 +1,7 @@
 // Les anniversaires du jour : gâteau, bougies à souffler et confettis, une fois par jour et par appareil.
 import { html, useEffect, useRef, useState } from '../vendor/preact.js';
 import { S, bump, member, of, nextBirthday } from './store.js';
-import { Icon, Who, addItem } from './ui.js';
+import { Icon, Who, addItem, showBox } from './ui.js';
 import { today, iso } from './dates.js';
 const KEY = 'homi-fete', calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const feted = () => S.members.filter((m) => { const n = m.birth && nextBirthday(m); return n && n.days === 0 && n.age > 0; });
@@ -36,7 +36,7 @@ const Cake = ({ m, age, out }) => { const d = String(age).split(''), x0 = 120 - 
   ${d.map((c, i) => html`<g key=${i}><path class="wick" d=${`M${x0 + i * 30} 32v-8`} /><path class="flame" style=${`animation-delay:${i * -0.4}s`} d=${`M${x0 + i * 30} 4c6 8 7 11 7 14a7 7 0 01-14 0c0-3 1-6 7-14z`} /><path class="smoke" d=${`M${x0 + i * 30} 22c-5-6 5-9 0-16`} /><text x=${x0 + i * 30} y="68">${c}</text></g>`)}</svg>`; };
 export function Party() {
   const ref = useRef(), cv = useRef(), stop = useRef(), [out, setOut] = useState(false), list = feted();
-  useEffect(() => { ref.current.showModal(); stop.current = confetti(cv.current, 90); return () => stop.current?.(); }, []);
+  useEffect(() => { if (!ref.current) return; showBox(ref.current); stop.current = confetti(cv.current, 90); return () => stop.current?.(); }, []);
   if (!list.length) return null;
   const mine = list.some((m) => m.id === S.me.id), blow = () => { setOut(true); stop.current?.(); stop.current = confetti(cv.current, 220); };
   const words = list.flatMap(wishes).slice(0, 3), others = list.filter((m) => m.id !== S.me.id);

@@ -14,7 +14,7 @@ export const Icon = ({ n }) => html`<svg class=${`i i-${n}`} viewBox="0 0 24 24"
 export const Who = ({ id, none }) => { const m = member(id); return m ? html`<span class="who m${m.color}">${m.name}</span>` : none ? html`<span class="who mx">${none}</span>` : null; };
 export const Face = ({ m }) => html`<span class="face m${m.color}" aria-hidden="true">${m.name.slice(0, 2)}</span>`;
 // Le logo est dessiné dans la page pour prendre la couleur choisie.
-export const Logo = ({ size = 32 }) => html`<svg class="logo" viewBox="0 0 32 32" width=${size} height=${size} aria-hidden="true"><rect width="32" height="32" rx="7" style="fill:var(--btn)" /><path d="M9 7v18M23 7v18" stroke="#fff" stroke-width="4" /><path d="M9 19.5l7-6 7 6" fill="none" style="stroke:color-mix(in srgb,var(--btn) 30%,#fff)" stroke-width="4" stroke-linejoin="bevel" /></svg>`;
+export const Logo = ({ size = 32 }) => html`<svg class="logo" viewBox="0 0 32 32" width=${size} height=${size} aria-hidden="true"><rect width="32" height="32" rx="7" style="fill:var(--btn)" /><path d="M9 7v18M23 7v18" stroke="#fff" stroke-width="4" /><path d="M9 19.5l7-6 7 6" fill="none" stroke="#c5d8ea" style="stroke:color-mix(in srgb,var(--btn) 30%,#fff)" stroke-width="4" stroke-linejoin="bevel" /></svg>`;
 export const Swatches = ({ value, set }) => html`<div class="swatches">${['Bleu', 'Orange', 'Violet', 'Vert', 'Framboise', 'Olive'].map((n, i) => html`<label key=${i} class=${`m${i}`}><input type="radio" name="color" aria-label=${n} checked=${value === i} onChange=${() => set(i)} /></label>`)}</div>`;
 // Avec une icône : grand message d'accueil d'une page encore vide.
 export const Empty = ({ children, icon, title, action }) => icon ? html`<div class="blank"><${Icon} n=${icon} /><h2>${title}</h2><p class="soft">${children}</p>${action}</div>` : html`<p class="empty">${children}</p>`;
@@ -25,9 +25,12 @@ export const Head = ({ title, step, unit, children }) => html`<div class="head">
 export const Step = ({ step, unit }) => html`<div class="step"><button class="icon" aria-label=${`${unit} : reculer`} onClick=${() => step(-1)}><${Icon} n="left" /></button><button class="icon" aria-label=${`${unit} : avancer`} onClick=${() => step(1)}><${Icon} n="right" /></button></div>`;
 export const Add = ({ onClick, children = 'Ajouter' }) => html`<button class="btn main" onClick=${onClick}><${Icon} n="plus" /><span>${children}</span></button>`;
 
+// Les téléphones anciens n'ont pas de fenêtre intégrée : on l'affiche alors par-dessus la page.
+export const showBox = (el) => { if (!el || el.hasAttribute('open')) return; if (el.showModal) el.showModal(); else { el.classList.add('simple'); el.setAttribute('open', ''); } };
+const hideBox = (el) => { if (!el?.hasAttribute('open')) return; if (el.close) el.close(); else el.removeAttribute('open'); };
 export function Dialog() {
   const ref = useRef(), d = S.dialog;
-  useEffect(() => { const el = ref.current; if (d && !el.open) el.showModal(); if (!d && el.open) el.close(); }, [d]);
+  useEffect(() => { if (d) showBox(ref.current); else hideBox(ref.current); }, [d]);
   return html`<dialog ref=${ref} aria-labelledby="dt" onClose=${() => S.dialog && closeDialog()} onMouseDown=${(e) => e.target === ref.current && closeDialog()}>
     ${d && html`<header><h2 id="dt">${d.title}</h2><button class="icon" aria-label="Fermer" onClick=${closeDialog}><${Icon} n="close" /></button></header><${d.view} key=${d} />${S.toast && html`<div class="toast" role="status">${S.toast}</div>`}`}</dialog>`;
 }

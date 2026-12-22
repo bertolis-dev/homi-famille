@@ -14,3 +14,24 @@
   window.homiTheme = { tint: (c) => { if (document.documentElement.dataset.teinte === String(c)) return; tint(c); try { localStorage.setItem('homi-teinte', c); } catch {} }, get: read, set: (t) => { try { localStorage.setItem('homi-theme', t); } catch {} apply(); } };
   dark.addEventListener('change', apply); apply();
 })();
+// Si HOMI ne démarre pas (fichiers de deux versions mélangés, coupure), on vide la mémoire des pages et on recommence une fois.
+(() => {
+  let ready = false; const KEY = 'homi-relance';
+  const past = (v) => { try { if (v === undefined) return sessionStorage.getItem(KEY); if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch { return '1'; } };
+  window.homiReady = () => { ready = true; past(''); };
+  const say = () => {
+    const box = document.getElementById('app'); if (!box) { document.addEventListener('DOMContentLoaded', say); return; }
+    if (box.children.length) return;
+    box.innerHTML = '<main class="oops"><h1>HOMI ne s’ouvre pas</h1><p>Vérifiez votre connexion, puis réessayez. Si cela continue, mettez à jour le téléphone ou son navigateur.</p><p><button class="btn main" type="button">Réessayer</button></p></main>';
+    box.querySelector('button').onclick = () => { past(''); location.reload(); };
+  };
+  let once = false;
+  const repair = async () => {
+    if (ready || once) return; once = true;
+    if (past() || !navigator.onLine) return say();
+    past('1');
+    try { for (const k of await caches.keys()) if (k.startsWith('homi-')) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === new URL('./', location.href).href) await r.unregister(); } catch {}
+    setTimeout(() => location.reload(), 1500);
+  };
+  addEventListener('error', (e) => { if (e.message || e.target?.tagName === 'SCRIPT') repair(); }, true);
+})();

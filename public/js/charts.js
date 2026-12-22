@@ -14,10 +14,10 @@ export function Trend({ grades }) {
   const pickAt = (e) => { const b = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - b.left) / b.width) * W; setAt(Math.max(0, Math.min(g.length - 1, Math.round(((px - L) / (W - L - R)) * (g.length - 1))))); };
   const key = (e) => { const s = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (s) { e.preventDefault(); setAt((o) => Math.max(0, Math.min(g.length - 1, (o ?? g.length - 1) + s))); } };
   return html`<div class="trend"><p class="small" aria-live="polite"><b>${dec(Math.round(p.m * 10) / 10)}</b> de moyenne au ${fmt.short(p.n.date)}<span class="soft"> · ${p.n.subject}, ${p.n.text}/${p.n.out}</span></p>
-    <svg viewBox=${`0 0 ${W} ${H}`} role="img" tabindex="0" aria-label=${`Évolution de la moyenne sur ${g.length} notes, de ${dec(Math.round(pts[0].m * 10) / 10)} à ${dec(Math.round(pts.at(-1).m * 10) / 10)}`} onPointerMove=${pickAt} onPointerDown=${pickAt} onPointerLeave=${() => setAt(null)} onKeyDown=${key}>
+    <svg viewBox=${`0 0 ${W} ${H}`} role="img" tabindex="0" aria-label=${`Évolution de la moyenne sur ${g.length} notes, de ${dec(Math.round(pts[0].m * 10) / 10)} à ${dec(Math.round(pts[pts.length - 1].m * 10) / 10)}`} onPointerMove=${pickAt} onPointerDown=${pickAt} onPointerLeave=${() => setAt(null)} onKeyDown=${key}>
       ${[0, 10, 20].map((v) => html`<g key=${v}><line class="grid" x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} /><text x=${L - 7} y=${y(v) + 4} text-anchor="end">${v}</text></g>`)}
       <line class="grid at" x1=${p.x} x2=${p.x} y1=${T} y2=${H - B} />
       ${pts.map((q, i) => html`<circle key=${i} class="note" cx=${q.x} cy=${y(q.v)} r="4" />`)}<path class="line" d=${pts.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${y(q.m).toFixed(1)}`).join('')} /><circle class="dot" cx=${p.x} cy=${y(p.m)} r="5" />
-      <text x=${L} y=${H - 6}>${cap(fmt.short(g[0].date))}</text><text x=${W - R} y=${H - 6} text-anchor="end">${cap(fmt.short(g.at(-1).date))}</text></svg>
+      <text x=${L} y=${H - 6}>${cap(fmt.short(g[0].date))}</text><text x=${W - R} y=${H - 6} text-anchor="end">${cap(fmt.short(g[g.length - 1].date))}</text></svg>
     <div class="legend"><span><i />Moyenne</span><span><em />Chaque note</span></div></div>`;
 }

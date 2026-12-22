@@ -111,4 +111,4 @@ export const ageOf = (birth) => { if (birth > today()) return ''; const n = next
 export const birthdays = () => S.members.filter((m) => m.birth).map((m) => ({ id: `n${m.id}`, title: `Anniversaire de ${m.name}`, date: m.birth, repeat: 'yearly', type: 'Anniversaire', members: [m.id], birthday: true }));
 export const lessonsOn = (day) => S.school.students.filter((s) => s.data?.lessons).flatMap((s) => s.data.lessons.filter((l) => l.start.startsWith(day)).map((l) => ({ ...l, student: s })));
 // Une journée de cours résumée : premier et dernier cours maintenus.
-export const schoolDay = (s, day) => { const l = (s.data?.lessons || []).filter((x) => x.start.startsWith(day) && !x.cancelled); return l.length ? { start: l.map((x) => x.start).sort()[0].slice(11), end: l.map((x) => x.end).sort().at(-1).slice(11), n: l.length } : null; };
+export const schoolDay = (s, day) => { const l = (s.data?.lessons || []).filter((x) => x.start.startsWith(day) && !x.cancelled); return l.length ? { start: l.map((x) => x.start).sort()[0].slice(11), end: l.map((x) => x.end).sort().pop().slice(11), n: l.length } : null; };
