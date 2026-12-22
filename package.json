@@ -23,6 +23,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "esbuild": "^0.28.2",
-    "postgres": "^4.3.0"
+    "postgres": "^4.3.0",
+    "postject": "^1.0.0-alpha.6"
   }
 }

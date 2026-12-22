@@ -3,4 +3,5 @@ data/
 data-demo/
 *.log
 _site/
+_relais/
 supabase/.temp/

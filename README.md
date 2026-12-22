@@ -62,5 +62,6 @@ Pronote passe par Pawnote (`@blockshub/pawnote-lts`), sous GPL-3.0 : si vous dis
 ## HOMI Relais (École Directe en ligne)
 
 École Directe refuse les demandes des serveurs hébergés. Un ordinateur de la famille lit donc les notes et les envoie à HOMI :
-double-cliquer sur `relais/HOMI Relais.cmd` (ou `npm run relais`), entrer le code créé dans HOMI (École, École Directe), puis les codes École Directe.
-Ils restent sur cet ordinateur, protégés par la session Windows (`data/relais.coffre`).
+installer HOMI Relais depuis la page `ordinateur.html` du site (ou, pour travailler dessus, `npm run relais`), entrer le code créé dans HOMI (École, École Directe), puis les codes École Directe.
+Ils restent sur cet ordinateur, protégés par la session Windows. L'installateur est fabriqué et essayé par GitHub (`.github/workflows/relais.yml`) ;
+une étiquette `relais-v1.0` le publie.

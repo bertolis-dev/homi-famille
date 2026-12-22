@@ -1,0 +1,41 @@
+# Fabrique et essaie l'installateur Windows de HOMI Relais. Il n'est proposé aux familles que pour une étiquette « relais-v… ».
+name: HOMI Relais
+on:
+  push:
+    branches: [relais-windows]
+    tags: ['relais-v*']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: node scripts/relais.mjs
+      - name: Installateur
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp relais\installateur.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash _relais\HOMI-Relais.exe | Format-List
+      - name: Essai sur un Windows neuf, sans Node
+        shell: pwsh
+        run: ./scripts/essai-relais.ps1
+      - uses: actions/upload-artifact@v7
+        with: { name: HOMI-Relais, path: _relais/HOMI-Relais.exe }
+  publier:
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/relais-v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: HOMI-Relais }
+      - run: gh release create "$TAG" HOMI-Relais.exe --repo "$GITHUB_REPOSITORY" --title "HOMI Relais ${TAG#relais-v}" --notes "Installateur Windows. Relie École Directe à HOMI depuis un ordinateur de la famille."
+        env: { TAG: '${{ github.ref_name }}', GH_TOKEN: '${{ github.token }}' }

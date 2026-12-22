@@ -24894,7 +24894,7 @@ var V = "8.1.0";
 var UA = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v${V}`;
 var EXPIRED = [401, 520, 525];
 var refused2 = (res) => {
-  if (res.status === 403) throw new SchoolError("École Directe refuse les demandes venant du serveur de HOMI. Vos codes ne sont pas en cause : inutile de les changer ou de réessayer.", { wait: 864e5 });
+  if (res.status === 403) throw new SchoolError("École Directe refuse les demandes de HOMI pour le moment. Vos codes ne sont pas en cause : inutile de les changer ou de réessayer.", { wait: 864e5 });
 };
 var EcoleDirecte = class {
   constructor(secret, { base = "https://api.ecoledirecte.com/v3", fetcher = fetch } = {}) {

@@ -19,14 +19,19 @@ async function readQr(file) {
   throw new Error('Aucun QR code lisible sur cette image. Recadrez la capture au plus près du code.');
 }
 const F = ({ l, ...p }) => html`<label class="f"><span>${l}</span><input ...${p} required /></label>`;
+const PC = new URL('ordinateur.html', location.href.split('#')[0]).href;
+async function sendPc() {
+  if (navigator.share) { try { await navigator.share({ title: 'HOMI Relais', text: 'À ouvrir sur l’ordinateur de la maison', url: PC }); } catch {} return; }
+  await act(() => navigator.clipboard.writeText(PC), 'Adresse copiée.');
+}
 // En ligne, École Directe refuse le serveur : c'est un ordinateur de la famille qui lit les notes et les envoie.
 function Relay({ back }) {
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [n] = useState(S.school.accounts.length), done = code && S.school.accounts.length > n;
   if (done) return html`<div class="stack"><p><b>L’ordinateur est relié.</b></p><p>Continuez dans la fenêtre HOMI Relais : entrez-y vos codes École Directe. Les notes arriveront ici ensuite.</p><div class="acts"><button class="btn main" onClick=${closeDialog}>Terminé</button></div></div>`;
   return html`<div class="stack"><p>École Directe n’accepte pas les serveurs en ligne. Un ordinateur de la maison lit donc les notes et les envoie à HOMI. Vos codes École Directe ne quittent pas cet ordinateur.</p>
-    <ol class="how"><li>Sur l’ordinateur, ouvrez le programme <b>HOMI Relais</b>.</li><li>Créez un code ici et recopiez-le dans le programme.</li><li>Entrez vos codes École Directe dans le programme, jamais ici.</li></ol>
-    ${code ? html`<div class="guess"><p class="small soft">Code à recopier, valable quinze minutes</p><p class="big num">${code}</p></div>` : html`<p class="small soft">L’ordinateur doit être allumé pour que les notes se mettent à jour.</p>`}
-    <div class="acts">${back}<button class="btn main" disabled=${busy} onClick=${async () => { setBusy(true); const r = await act(() => api('POST', 'school/relais')); setBusy(false); if (r) setCode(r.code); }}>${code ? 'Nouveau code' : 'Créer un code'}</button></div></div>`;
+    <ol class="how"><li>Envoyez-vous le lien, ouvrez-le sur un ordinateur Windows et installez <b>HOMI Relais</b>.</li><li>Créez un code ici et recopiez-le dans le programme.</li><li>Entrez vos codes École Directe dans le programme, jamais ici.</li></ol>
+    ${code ? html`<div class="guess"><p class="small soft">Code à recopier, valable quinze minutes</p><p class="big num">${code}</p></div>` : html`<p class="small soft">À faire une seule fois par famille. Les notes se mettent à jour quand l’ordinateur est allumé.</p>`}
+    <div class="acts">${back}<button class="btn" onClick=${sendPc}>Envoyer le lien</button><button class="btn main" disabled=${busy} onClick=${async () => { setBusy(true); const r = await act(() => api('POST', 'school/relais')); setBusy(false); if (r) setCode(r.code); }}>${code ? 'Nouveau code' : 'Créer un code'}</button></div></div>`;
 }
 function Connect({ start, account }) {
   const [step, setStep] = useState(start || ''), [v, setV] = useState({ as: 'parent' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(null), [qr, setQr] = useState(''), [show, setShow] = useState(false);

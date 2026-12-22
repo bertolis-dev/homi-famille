@@ -7,7 +7,7 @@ const V = '8.1.0';
 const UA = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v${V}`;
 const EXPIRED = [401, 520, 525];
 // École Directe ferme sa porte à certains hébergeurs : la demande est refusée avant même de regarder le mot de passe.
-const refused = (res) => { if (res.status === 403) throw new SchoolError('École Directe refuse les demandes venant du serveur de HOMI. Vos codes ne sont pas en cause : inutile de les changer ou de réessayer.', { wait: 864e5 }); };
+const refused = (res) => { if (res.status === 403) throw new SchoolError('École Directe refuse les demandes de HOMI pour le moment. Vos codes ne sont pas en cause : inutile de les changer ou de réessayer.', { wait: 864e5 }); };
 
 export class EcoleDirecte {
   constructor(secret, { base = 'https://api.ecoledirecte.com/v3', fetcher = fetch } = {}) {

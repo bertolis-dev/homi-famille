@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { start, client, sqlite, pglite, fam } from './outils.js';
 import { createRelay } from '../relais/relais.js';
+import { readFileSync } from 'node:fs';
+import { VERSION } from '../relais/version.js';
 import { tidy } from '../server/school/sync.js';
 import { SchoolChallenge, SchoolError } from '../server/school/common.js';
 
+test('Relais : la version annoncée est celle du programme', () => assert.equal(JSON.parse(readFileSync('public/relais.json')).version, VERSION));
 test('Relais : seules des valeurs simples et connues sont gardées', () => {
   assert.deepEqual(tidy({ grades: [{ date: '2026-12-01', text: '15', plus: { x: 1 } }, { text: 'sans date' }, null], autre: [1], current: 'T1', lessons: 'non' }), { grades: [{ date: '2026-12-01', text: '15' }], current: 'T1' });
   assert.deepEqual(tidy(null), {});
@@ -14,7 +17,7 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   await mum('POST', 'setup', fam); await mum('POST', 'members', { name: 'Zoé', role: 'enfant', birth: '2012-02-29', color: 2 });
   const students = [{ ext: '7', name: 'Zoé Durand', class: '4e C', school: 'Collège X' }];
   const fake = (s) => ({ secret: () => s, connect: async () => { logins++; if (s.password !== 'bon') throw new SchoolError('Identifiant ou mot de passe refusé.', { reconnect: true }); throw new SchoolChallenge({ type: 'choice', question: 'Année ?', choices: ['2011', '2012'] }, { ok: 1 }); }, answer: async (st, n) => { if (n !== 1) throw new SchoolError('Mauvaise réponse.', { reconnect: true }); s.cn = 'CN'; s.students = students; }, read: async () => { if (refuse) throw new SchoolError('Mot de passe changé.', { reconnect: true }); return { grades: notes, current: 'T1' }; } });
-  const relay = createRelay({ api: `${base}/api`, box: { load: () => saved, save: (v) => { saved = structuredClone(v); }, clear: () => { saved = {}; } }, client: fake, now: () => now });
+  const relay = createRelay({ api: `${base}/api`, box: { load: () => saved, save: (v) => { saved = structuredClone(v); }, clear: () => { saved = {}; } }, page: '<p>', version: '1', latest: async () => '2', site: 'x', client: fake, now: () => now });
   await new Promise((r) => relay.server.listen(0, '127.0.0.1', r)); t.after(() => { relay.server.closeAllConnections(); relay.server.close(); });
   const at = `http://127.0.0.1:${relay.server.address().port}/`, ask = async (n, b, h = { 'X-Homi': '1' }) => { const r = await fetch(at + n, { method: 'POST', headers: h, body: JSON.stringify(b || {}) }); return { s: r.status, j: await r.json().catch(() => ({})) }; }, calm = async () => { for (let i = 0; i < 100 && relay.state().busy; i++) await new Promise((r) => setTimeout(r, 20)); };
   assert.equal((await fetch(at)).status, 200); assert.equal((await ask('etat', {}, {})).s, 404, 'un autre site ne peut pas parler au relais');
@@ -23,7 +26,7 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   assert.equal((await ask('lier', { code: code.toLowerCase() })).s, 200); assert.equal((await ask('lier', { code })).s, 422, 'un code ne sert qu’une fois');
   assert.equal((await ask('connexion', { username: 'p', password: 'faux' })).s, 422);
   assert.equal((await ask('connexion', { username: 'p', password: 'bon' })).s, 200); assert.equal(relay.state().question.text, 'Année ?');
-  assert.equal((await ask('reponse', { n: 1 })).s, 200); await calm(); assert.equal(relay.state().message, '');
+  assert.equal((await ask('reponse', { n: 1 })).s, 200); await calm(); assert.equal(relay.state().message, ''); assert.equal(relay.state().newer, 'x');
   let school = (await mum('GET', 'school')).j; const zoe = (await mum('GET', 'state')).j.members.find((m) => m.name === 'Zoé').id;
   assert.equal(school.students[0].data.grades[0].text, '15'); assert.equal(school.students[0].member, zoe); assert.equal(school.accounts[0].status, 'ok'); assert.equal(school.news.length, 0);
   assert.ok(!JSON.stringify([school, await app.store.all('SELECT * FROM school_accounts')]).includes('bon"'), 'le mot de passe ne quitte pas l’ordinateur');
