@@ -25,6 +25,8 @@ export const sessionMember = async (store, req) => {
   return t ? store.get('SELECT m.* FROM sessions s JOIN members m ON m.id=s.member WHERE s.hash=? AND s.expires>?', sha(t), Date.now()) : undefined;
 };
 export const endSession = async (store, req) => { const t = tokenOf(req); if (t) await store.run('DELETE FROM sessions WHERE hash=?', sha(t)); };
+// Après un changement de mot de passe, les autres appareils doivent se reconnecter.
+export const endOthers = (store, req, member) => store.run('DELETE FROM sessions WHERE member=? AND hash<>?', member, sha(tokenOf(req)));
 export const cookie = (token) => `homi=${token || ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? LIFE / 1000 : 0}`;
 
 // Code de secours donné à l'inscription : il remplace un mot de passe oublié, sans dépendre d'un courriel.

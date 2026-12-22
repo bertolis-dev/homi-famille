@@ -3,6 +3,7 @@ import { S, api, act, member, openDialog, closeDialog, of, rel, openFile } from 
 import { KINDS } from './schema.js';
 import { today } from './dates.js';
 const P = {
+  gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM8 14.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z', out: 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4',
   note: 'M5 4h14v10l-6 6H5zM13 20v-6h6M8 8h8M8 12h4', bell: 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4', star: 'M12 4l2.500 5 5.500.8-4 3.900 1 5.500-5-2.700-5 2.700 1-5.500-4-3.900 5.500-.8z',
   home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6', tasks: 'M4 6l2 2 3-4M4 14l2 2 3-4M13 6h7M13 14h7M13 20h7', cart: 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01',
   meal: 'M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 1-3 4-3 8h3zM17 11v10', money: 'M3 7h18v12H3zM3 11h18M7 15h3', house: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h3M8 17h3', trip: 'M8 7V4h8v3M4 7h16v13H4zM9 7v13M15 7v13', family: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2.500.8 4 2.500 4 5.500', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6', search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', sync: 'M20 11a8 8 0 00-14-5L3 9M3 4v5h5M4 13a8 8 0 0014 5l3-3M21 20v-5h-5', more: 'M4 7h16M4 12h16M4 17h16', check: 'M5 12l5 5 9-10', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
@@ -10,6 +11,7 @@ const P = {
 export const Icon = ({ n }) => html`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=${P[n]} /></svg>`;
 export const Who = ({ id, none }) => { const m = member(id); return m ? html`<span class="who m${m.color}">${m.name}</span>` : none ? html`<span class="who mx">${none}</span>` : null; };
 export const Face = ({ m }) => html`<span class="face m${m.color}" aria-hidden="true">${m.name.slice(0, 2)}</span>`;
+export const Swatches = ({ value, set }) => html`<div class="swatches">${['Bleu', 'Orange', 'Violet', 'Vert', 'Framboise', 'Olive'].map((n, i) => html`<label key=${i} class=${`m${i}`}><input type="radio" name="color" aria-label=${n} checked=${value === i} onChange=${() => set(i)} /></label>`)}</div>`;
 export const Empty = ({ children }) => html`<p class="empty">${children}</p>`;
 export const Seg = ({ value, set, options, label }) => html`<div class="seg" role="group" aria-label=${label}>${options.map(([v, t, c]) => html`<button key=${v} type="button" class=${c ? `dot ${c}` : ''} aria-pressed=${String(v === value)} onClick=${() => set(v)}>${t}</button>`)}</div>`;
 export const Panel = ({ title, icon, action, children }) => html`<section class="panel"><header><h2>${icon && html`<${Icon} n=${icon} />`}${title}</h2>${action}</header>${children}</section>`;

@@ -11,9 +11,11 @@ import { Budget } from './pages/budget.js';
 import { House, Trips } from './pages/house.js';
 import { School } from './pages/school.js';
 import { Family } from './pages/family.js';
+import { Settings } from './pages/settings.js';
+import { Profile } from './profil.js';
 import { Gate, Hello, Recovery, Brand } from './pages/entree.js';
 import { Party, partyOnce } from './fete.js';
-const NAV = [['', 'Accueil', 'home', Home], ['agenda', 'Agenda', 'agenda', Agenda], ['ecole', 'École', 'school', School], ['taches', 'Tâches', 'tasks', Tasks], ['courses', 'Courses', 'cart', Shopping], ['repas', 'Repas', 'meal', Meals], ['budget', 'Budget', 'money', Budget], ['maison', 'Maison', 'house', House], ['voyages', 'Voyages', 'trip', Trips], ['famille', 'Famille', 'family', Family]];
+const NAV = [['', 'Accueil', 'home', Home], ['agenda', 'Agenda', 'agenda', Agenda], ['ecole', 'École', 'school', School], ['taches', 'Tâches', 'tasks', Tasks], ['courses', 'Courses', 'cart', Shopping], ['repas', 'Repas', 'meal', Meals], ['budget', 'Budget', 'money', Budget], ['maison', 'Maison', 'house', House], ['voyages', 'Voyages', 'trip', Trips], ['famille', 'Famille', 'family', Family], ['parametres', 'Paramètres', 'gear', Settings]];
 const label = (n) => (n[0] === 'budget' && !isParent() ? 'Argent de poche' : n[1]);
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 const link = (n, cur) => html`<a key=${n[0]} href=${`#/${n[0]}`} aria-current=${cur === n[0] ? 'page' : undefined}><${Icon} n=${n[2]} />${label(n)}</a>`;
@@ -37,8 +39,8 @@ function App() {
   if (S.recovery) return html`<${Recovery} />${Toast}`;
   if (S.hello) return html`<${Hello} />${Toast}`;
   const Page = n[3];
-  return html`${S.demo && html`<div class="demo">Démonstration : la famille Martin et ses notes sont fictives.</div>`}<div class="shell"><nav class="rail" aria-label="Navigation principale"><${Brand} />${NAV.slice(0, 9).map((x) => link(x, n[0]))}<div class="sep" /><a href="#" onClick=${(e) => { e.preventDefault(); search(); }}><${Icon} n="search" />Rechercher</a><div class="foot">${link(NAV[9], n[0])}</div></nav>
-    <main>${S.offline && html`<div class="alert" role="status">Connexion perdue. HOMI se remettra à jour dès son retour.</div>`}<${Page} key=${n[0]} id=${r[1]} /></main></div>
+  return html`${S.demo && html`<div class="demo">Démonstration : la famille Martin et ses notes sont fictives.</div>`}<div class="shell"><nav class="rail" aria-label="Navigation principale"><${Brand} />${NAV.slice(0, 9).map((x) => link(x, n[0]))}<div class="foot">${link(NAV[9], n[0])}</div></nav>
+    <main><div class="top"><${Brand} /><button class="find" onClick=${search}><${Icon} n="search" /><span>Rechercher</span></button><${Profile} /></div>${S.offline && html`<div class="alert" role="status">Connexion perdue. HOMI se remettra à jour dès son retour.</div>`}<${Page} key=${n[0]} id=${r[1]} /></main></div>
     <nav class="tabbar" aria-label="Navigation">${[0, 1, 2, 4].map((i) => link(NAV[i], n[0]))}<a href="#" aria-current=${[0, 1, 2, 4].includes(NAV.indexOf(n)) ? undefined : 'page'} onClick=${(e) => { e.preventDefault(); openDialog('Plus', More); }}><${Icon} n="more" />Plus</a></nav>
     <${Dialog} />${S.party && html`<${Party} />`}${Toast}`;
 }

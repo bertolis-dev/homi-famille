@@ -24379,6 +24379,7 @@ var endSession = async (store, req2) => {
   const t = tokenOf(req2);
   if (t) await store.run("DELETE FROM sessions WHERE hash=?", sha(t));
 };
+var endOthers = (store, req2, member2) => store.run("DELETE FROM sessions WHERE member=? AND hash<>?", member2, sha(tokenOf(req2)));
 var cookie = (token) => `homi=${token || ""}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? LIFE / 1e3 : 0}`;
 var newRecovery = () => {
   const A2 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -31168,6 +31169,22 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       parents(me2);
       const b2 = await json2(req2);
       await store.run("UPDATE families SET name=?, zone=? WHERE id=:fam", str(b2.name, "Nom de la famille", 60), ["A", "B", "C"].includes(b2.zone) ? b2.zone : null);
+      await notify2("state");
+      return {};
+    }],
+    // Chacun, enfant compris, règle sa couleur et son mot de passe ; le reste du profil revient aux parents.
+    ["PATCH", /^\/api\/me$/, async ({ me: me2, store, notify: notify2 }, req2) => {
+      const b2 = await json2(req2);
+      if (b2.color !== void 0) {
+        if (!Number.isInteger(b2.color) || b2.color < 0 || b2.color > 5) throw new Refus(400, "Couleur inconnue.");
+        await store.run("UPDATE members SET color=? WHERE family=:fam AND id=?", b2.color, me2.id);
+      }
+      if (b2.password !== void 0) {
+        const next = password2(b2.password);
+        await confirmed(me2, b2.current);
+        await store.run("UPDATE members SET pass=? WHERE family=:fam AND id=?", await hashPassword(next), me2.id);
+        await endOthers(base, req2, me2.id);
+      }
       await notify2("state");
       return {};
     }],

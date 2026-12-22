@@ -17,7 +17,7 @@ Les identifiants de la démonstration sont en tête de `server/demo.js`.
 ## Données
 
 Tout est dans `data/` : base SQLite, fichiers joints chiffrés et `cle-secrete.txt`, qui déchiffre les accès scolaires et les documents. Sauvegardez le dossier entier ; sans la clé, ces éléments sont perdus. Toute personne qui a accès au dossier `data/` peut les lire.
-Une sauvegarde complète se télécharge aussi dans l'application (Famille, Sauvegarde).
+Une sauvegarde complète se télécharge aussi dans l'application (Paramètres, Données).
 
 ## Mettre en ligne gratuitement (GitHub et Supabase)
 
@@ -33,14 +33,14 @@ Ne changez jamais `HOMI_KEY` : elle déchiffre les documents et les accès scola
 - Écrans mis à jour toutes les 20 secondes. L'école est relevée tous les quarts d'heure par la base elle-même (`pg_cron`).
 - Inscription ouverte à tous : 200 familles au plus, 5 créations par jour et par adresse.
 - Documents limités à 10 Mo chacun, 20 Mo par famille et 300 Mo au total. Ces limites sont dans `server/supabase.js`.
-- L'offre gratuite de Supabase ne fait pas de sauvegarde : téléchargez-en une régulièrement (Famille, Sauvegarde). Elle met en pause un projet inutilisé pendant une semaine, après un courriel.
+- L'offre gratuite de Supabase ne fait pas de sauvegarde : téléchargez-en une régulièrement (Paramètres, Données). Elle met en pause un projet inutilisé pendant une semaine, après un courriel.
 - Après un déménagement, ne laissez pas tourner l'ancienne installation : les jetons Pronote ne servent qu'une fois et les deux se déconnecteraient l'une l'autre.
 - Après une modification du serveur, relancer l'étape 2. Les pages se republient à chaque envoi sur `main`.
 
 ## Plusieurs familles
 
 En ligne, une même installation accueille plusieurs familles ; sur un ordinateur, une seule. Chaque ligne de la base appartient à une famille et les requêtes passent par `server/scope.js`, qui refuse toute requête sans famille. `test/familles.test.js` vérifie qu'une famille ne peut ni voir ni modifier les données d'une autre.
-Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscription : HOMI n'envoie pas de courriel. Un parent peut supprimer sa famille et toutes ses données (Famille, Vos données).
+Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscription : HOMI n'envoie pas de courriel. Un parent peut supprimer sa famille et toutes ses données (Paramètres, Données).
 
 ## École
 

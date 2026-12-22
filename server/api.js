@@ -144,6 +144,13 @@ export function createApi(base, { providers, online = false, many = online, poll
     }],
     ['DELETE', /^\/api\/members\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { parents(me); await findMember(store, id); await oneParentLeft(store, id); if (id === me.id) throw new Refus(400, 'Vous ne pouvez pas retirer votre propre compte.'); await store.run('DELETE FROM members WHERE family=:fam AND id=?', id); await notify('state'); return {}; }],
     ['PATCH', /^\/api\/family$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); await store.run('UPDATE families SET name=?, zone=? WHERE id=:fam', str(b.name, 'Nom de la famille', 60), ['A', 'B', 'C'].includes(b.zone) ? b.zone : null); await notify('state'); return {}; }],
+    // Chacun, enfant compris, règle sa couleur et son mot de passe ; le reste du profil revient aux parents.
+    ['PATCH', /^\/api\/me$/, async ({ me, store, notify }, req) => {
+      const b = await json(req);
+      if (b.color !== undefined) { if (!Number.isInteger(b.color) || b.color < 0 || b.color > 5) throw new Refus(400, 'Couleur inconnue.'); await store.run('UPDATE members SET color=? WHERE family=:fam AND id=?', b.color, me.id); }
+      if (b.password !== undefined) { const next = password(b.password); await confirmed(me, b.current); await store.run('UPDATE members SET pass=? WHERE family=:fam AND id=?', await auth.hashPassword(next), me.id); await auth.endOthers(base, req, me.id); }
+      await notify('state'); return {};
+    }],
     // Nouveau code de secours pour soi ; l'ancien cesse de fonctionner.
     ['POST', /^\/api\/recovery$/, async ({ me, store, notify }, req) => { parents(me); const b = await json(req); await confirmed(me, b.password); const recovery = auth.newRecovery(); await store.run('UPDATE members SET recovery=? WHERE family=:fam AND id=?', auth.recoveryHash(recovery), me.id); await notify('state'); return { recovery }; }],
     // Suppression définitive de la famille : la base efface en cascade tout ce qui lui appartient.

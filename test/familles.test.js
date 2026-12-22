@@ -49,6 +49,11 @@ for (const [where, make] of both) test(`Familles (${where}) : étanchéité, cod
   assert.equal((await lost('POST', 'recovery', { password: 'faux' })).s, 403); assert.match((await lost('POST', 'recovery', { password: 'nouveau-mot-de-passe' })).j.recovery, /-/);
   // Suppression : tout part, sauf l'autre famille
   const kid = client(base); await kid('POST', 'login', { login: 'zoe', password: 'motdepasse-zoe' }); assert.equal((await kid('POST', 'family/delete', { password: 'motdepasse-zoe' })).s, 403);
+  const pad = client(base); await pad('POST', 'login', { login: 'zoe', password: 'motdepasse-zoe' });
+  assert.equal((await kid('PATCH', 'me', { color: 4 })).s, 200); assert.equal((await kid('PATCH', 'me', { color: 9 })).s, 400); assert.equal((await kid('GET', 'state')).j.members.find((m) => m.id === zoe).color, 4);
+  assert.equal((await kid('PATCH', 'me', { password: 'zoe-nouveau-mdp', current: 'faux' })).s, 403); assert.equal((await kid('PATCH', 'me', { password: 'court', current: 'motdepasse-zoe' })).s, 400);
+  assert.equal((await kid('PATCH', 'me', { password: 'zoe-nouveau-mdp', current: 'motdepasse-zoe', role: 'parent' })).s, 200); assert.equal((await kid('GET', 'state')).j.me.role, 'enfant');
+  assert.equal((await pad('GET', 'items')).s, 401, 'les autres appareils sont déconnectés'); assert.equal((await kid('GET', 'items')).s, 200);
   await b('POST', 'items/note', { title: 'à garder' }); const gone = (await app.store.get('SELECT family FROM members WHERE login=?', 'ana')).family;
   assert.equal((await lost('POST', 'family/delete', { password: 'faux' })).s, 403); assert.equal((await lost('POST', 'family/delete', { password: 'nouveau-mot-de-passe' })).s, 200);
   for (const k of OWNED) assert.equal((await app.store.all(`SELECT family FROM ${k} WHERE family=?`, gone)).length, 0, k);
