@@ -13,6 +13,8 @@ export const optionName = optionLabel;
 export const Icon = ({ n }) => html`<svg class=${`i i-${n}`} viewBox="0 0 24 24" aria-hidden="true"><path d=${P[n]} /></svg>`;
 export const Who = ({ id, none }) => { const m = member(id); return m ? html`<span class="who m${m.color}">${m.name}</span>` : none ? html`<span class="who mx">${none}</span>` : null; };
 export const Face = ({ m }) => html`<span class="face m${m.color}" aria-hidden="true">${m.name.slice(0, 2)}</span>`;
+// Le logo est dessiné dans la page pour prendre la couleur choisie.
+export const Logo = ({ size = 32 }) => html`<svg class="logo" viewBox="0 0 32 32" width=${size} height=${size} aria-hidden="true"><rect width="32" height="32" rx="7" style="fill:var(--btn)" /><path d="M9 7v18M23 7v18" stroke="#fff" stroke-width="4" /><path d="M9 19.5l7-6 7 6" fill="none" style="stroke:color-mix(in srgb,var(--btn) 30%,#fff)" stroke-width="4" stroke-linejoin="bevel" /></svg>`;
 export const Swatches = ({ value, set }) => html`<div class="swatches">${['Bleu', 'Orange', 'Violet', 'Vert', 'Framboise', 'Olive'].map((n, i) => html`<label key=${i} class=${`m${i}`}><input type="radio" name="color" aria-label=${n} checked=${value === i} onChange=${() => set(i)} /></label>`)}</div>`;
 // Avec une icône : grand message d'accueil d'une page encore vide.
 export const Empty = ({ children, icon, title, action }) => icon ? html`<div class="blank"><${Icon} n=${icon} /><h2>${title}</h2><p class="soft">${children}</p>${action}</div>` : html`<p class="empty">${children}</p>`;
