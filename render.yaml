@@ -1,0 +1,26 @@
+# Hébergement de HOMI sur Render : un serveur et un disque à Francfort, HTTPS inclus.
+services:
+  - type: web
+    name: homi
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: node server/index.js
+    healthCheckPath: /api/sante
+    maxShutdownDelaySeconds: 60
+    disk:
+      name: donnees
+      mountPath: /donnees
+      sizeGB: 2
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOMI_EN_LIGNE
+        value: "1"
+      - key: HOMI_DATA
+        value: /donnees
+      - key: HOMI_KEY # chiffre les accès scolaires et les documents : ne jamais la changer
+        generateValue: true
+      - key: HOMI_CODE # demandé une seule fois, pour créer la famille ou reprendre une sauvegarde
+        generateValue: true

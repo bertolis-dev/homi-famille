@@ -1,0 +1,4 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "homi-demo", "runtimeExecutable": "node", "runtimeArgs": ["server/index.js", "--demo"], "port": 4311 },
+  { "name": "homi", "runtimeExecutable": "node", "runtimeArgs": ["server/index.js"], "port": 4310 }
+] }

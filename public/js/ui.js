@@ -1,0 +1,74 @@
+import { html, useState, useEffect, useRef } from '/vendor/preact.js';
+import { S, api, act, member, openDialog, closeDialog, of, rel } from './store.js';
+import { KINDS } from './schema.js';
+import { today } from './dates.js';
+const P = {
+  home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6', tasks: 'M4 6l2 2 3-4M4 14l2 2 3-4M13 6h7M13 14h7M13 20h7', cart: 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01',
+  meal: 'M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 3c-2 1-3 4-3 8h3zM17 11v10', money: 'M3 7h18v12H3zM3 11h18M7 15h3', house: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h3M8 17h3', trip: 'M8 7V4h8v3M4 7h16v13H4zM9 7v13M15 7v13', family: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 010 6.5M18 14.5c2.500.8 4 2.500 4 5.500', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6', search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', sync: 'M20 11a8 8 0 00-14-5L3 9M3 4v5h5M4 13a8 8 0 0014 5l3-3M21 20v-5h-5', more: 'M4 7h16M4 12h16M4 17h16', check: 'M5 12l5 5 9-10', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+};
+export const Icon = ({ n }) => html`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=${P[n]} /></svg>`;
+export const Who = ({ id, none }) => { const m = member(id); return m ? html`<span class="who m${m.color}">${m.name}</span>` : none ? html`<span class="who mx">${none}</span>` : null; };
+export const Face = ({ m }) => html`<span class="face m${m.color}" aria-hidden="true">${m.name.slice(0, 2)}</span>`;
+export const Empty = ({ children }) => html`<p class="empty">${children}</p>`;
+export const Seg = ({ value, set, options, label }) => html`<div class="seg" role="group" aria-label=${label}>${options.map(([v, t, c]) => html`<button key=${v} type="button" class=${c ? `dot ${c}` : ''} aria-pressed=${String(v === value)} onClick=${() => set(v)}>${t}</button>`)}</div>`;
+export const Panel = ({ title, action, children }) => html`<section class="panel"><header><h2>${title}</h2>${action}</header>${children}</section>`;
+export const Head = ({ title, children }) => html`<div class="head"><h1>${title}</h1><div class="row wrap">${children}</div></div>`;
+export const Add = ({ onClick, children = 'Ajouter' }) => html`<button class="btn main" onClick=${onClick}><${Icon} n="plus" />${children}</button>`;
+
+export function Dialog() {
+  const ref = useRef(), d = S.dialog;
+  useEffect(() => { const el = ref.current; if (d && !el.open) el.showModal(); if (!d && el.open) el.close(); }, [d]);
+  return html`<dialog ref=${ref} aria-labelledby="dt" onClose=${() => S.dialog && closeDialog()} onMouseDown=${(e) => e.target === ref.current && closeDialog()}>
+    ${d && html`<header><h2 id="dt">${d.title}</h2><button class="icon" aria-label="Fermer" onClick=${closeDialog}><${Icon} n="close" /></button></header><${d.view} key=${d} />`}</dialog>`;
+}
+const cents = (s) => { const t = String(s).replace(/[\s\u202f\u00a0€]/g, '').replace(',', '.'); return /^\d+(\.\d{1,2})?$/.test(t) ? Math.round(+t * 100) : NaN; };
+function Control({ f, v, set }) {
+  const on = (e) => set(e.target.value);
+  if (f.type === 'members') return html`<fieldset><legend>${f.label}</legend><div class="pick">${S.members.map((m) => html`<label key=${m.id}><input type="checkbox" checked=${(v || []).includes(m.id)} onChange=${(e) => set(e.target.checked ? [...(v || []), m.id] : (v || []).filter((x) => x !== m.id))} /><${Who} id=${m.id} /></label>`)}</div></fieldset>`;
+  if (f.type === 'bool') return html`<label class="bool"><input type="checkbox" class="check" checked=${!!v} onChange=${(e) => set(e.target.checked)} />${f.label}</label>`;
+  if (f.type === 'file') return html`<${FileInput} f=${f} v=${v} set=${set} />`;
+  const opts = f.type === 'member' ? [...(f.required ? [] : [['', f.empty || 'Personne en particulier']]), ...S.members.map((m) => [m.id, m.name])] : f.type === 'ref' ? [['', 'Aucune'], ...of(f.kind).map((r) => [r.id, r.title])] : f.options;
+  const input = opts ? html`<select value=${v ?? ''} onChange=${on}>${opts.map(([k, t]) => html`<option key=${k} value=${k} selected=${k === (v ?? '')}>${t}</option>`)}</select>`
+    : f.type === 'long' ? html`<textarea value=${v ?? ''} onInput=${on} required=${f.required} />`
+    : html`<input type=${{ date: 'date', time: 'time', tel: 'tel', email: 'email', number: 'number' }[f.type] || 'text'} inputmode=${f.type === 'money' ? 'decimal' : undefined} step=${f.type === 'number' ? 'any' : undefined} min=${f.type === 'number' ? 0 : undefined} value=${v ?? ''} onInput=${on} required=${f.required} />`;
+  return html`<label class="f ${f.half ? 'half' : ''}"><span>${f.label}</span>${input}</label>`;
+}
+function FileInput({ f, v, set }) {
+  const [busy, setBusy] = useState(false);
+  const send = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    setBusy(true); const r = await act(() => api('POST', 'files', file, { 'Content-Type': file.type, 'X-Nom': encodeURIComponent(file.name) })); setBusy(false);
+    if (r) set(r.id); else e.target.value = '';
+  };
+  return html`<label class="f"><span>${f.label}</span><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange=${send} />${busy ? html`<span class="small soft">Envoi…</span>` : v ? html`<span class="small ok">Fichier joint</span>` : null}</label>`;
+}
+export function ItemForm({ kind, item, preset, after }) {
+  const K = KINDS[kind], start = {};
+  for (const f of K.fields) { const v = item?.[f.key] ?? preset?.[f.key]; start[f.key] = v !== undefined ? (f.type === 'money' ? String(v / 100).replace('.', ',') : v) : f.type === 'select' ? f.options[0][0] : f.type === 'member' && f.required ? S.members[0]?.id : undefined; }
+  const [v, setV] = useState(start), [err, setErr] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  const save = async (e) => {
+    e.preventDefault(); setErr(''); const b = item ? {} : { ...preset };
+    for (const f of K.fields) { let x = v[f.key]; if (f.when && !f.when(v)) x = null; if (f.type === 'money' && x) { x = cents(x); if (Number.isNaN(x)) return setErr(`« ${f.label} » : écrivez un montant comme 12,50.`); } b[f.key] = x === undefined || x === '' ? null : x; }
+    setBusy(true);
+    try { const r = await (item ? api('PATCH', `items/${item.id}`, b) : api('POST', `items/${kind}`, b)); closeDialog(); after?.(r); } catch (x) { setErr(x.message); setBusy(false); }
+  };
+  const del = async () => { if (!sure) return setSure(true); if (await act(() => api('DELETE', `items/${item.id}`), 'Supprimé.')) { closeDialog(); after?.(null); } };
+  return html`<form class="form" onSubmit=${save}>${K.fields.filter((f) => !f.when || f.when(v)).map((f) => html`<${Control} key=${f.key} f=${f} v=${v[f.key]} set=${(x) => setV((o) => ({ ...o, [f.key]: x }))} />`)}
+    ${err && html`<p class="bad" role="alert">${err}</p>`}
+    <div class="acts">${item && html`<button type="button" class="btn danger" onClick=${del}>${sure ? 'Confirmer la suppression' : 'Supprimer'}</button>`}<button class="btn main" disabled=${busy}>${item ? 'Enregistrer' : 'Ajouter'}</button></div></form>`;
+}
+export const canEdit = (kind) => KINDS[kind].write === 'all' || S.me.role === 'parent';
+export const addItem = (kind, preset, after) => openDialog(`Ajouter ${KINDS[kind].name}`, () => html`<${ItemForm} kind=${kind} preset=${preset} after=${after} />`);
+export const editItem = (item, after) => canEdit(item.kind) ? openDialog(`Modifier ${KINDS[item.kind].name}`, () => html`<${ItemForm} kind=${item.kind} item=${item} after=${after} />`) : openDialog(item.title, () => html`<${Details} item=${item} />`);
+export function Details({ item }) {
+  const val = (f) => { const v = item[f.key]; if (v === undefined || v === '' || v === false || f.key === 'title') return null; if (f.type === 'member') return member(v)?.name; if (f.type === 'members') return v.map((m) => member(m)?.name).filter(Boolean).join(', '); if (f.type === 'date') return v.split('-').reverse().join('/'); if (f.type === 'money') return `${v / 100} €`; if (f.type === 'file') return html`<a href="/api/files/${v}" target="_blank" rel="noopener">Ouvrir le fichier</a>`; if (f.type === 'ref') return S.items.find((i) => i.id === v)?.title; return f.options ? f.options.find((o) => o[0] === v)?.[1] : v === true ? 'Oui' : v; };
+  return html`<dl class="stack">${KINDS[item.kind].fields.map((f) => { const x = val(f); return x ? html`<div key=${f.key}><dt class="small soft">${f.label}</dt><dd class="pre">${x}</dd></div>` : null; })}</dl>`;
+}
+export function TaskRow({ t, hideWho }) {
+  const late = !t.done && t.due && t.due < today();
+  return html`<li class=${t.done ? 'done' : ''}><input type="checkbox" class="check" checked=${!!t.done} aria-label=${`Fait : ${t.title}`} onChange=${(e) => { e.target.checked = !!t.done; act(() => api('POST', `tasks/${t.id}/toggle`), t.done ? null : t.points ? `Fait. ${t.points} points gagnés.` : 'Fait.'); }} />
+    <button class="open" onClick=${() => editItem(t)}><b>${t.title}</b><div class="row wrap small">${!hideWho && html`<${Who} id=${t.member} none="À qui peut" />`}${t.due && !t.done && html`<span class=${late ? 'bad' : 'soft'}>${rel(t.due)}</span>`}${t.points ? html`<span class="soft">${t.points} pts</span>` : null}</div></button>${t.priority && !t.done && html`<span class="tag bad">Prioritaire</span>`}</li>`;
+}
+
+
+export const useTab = (k, d) => { const key = `homi.${k}`; let i; try { i = sessionStorage.getItem(key); } catch {} const [v, s] = useState(i || d); return [v, (x) => { try { sessionStorage.setItem(key, x); } catch {} s(x); }]; };
