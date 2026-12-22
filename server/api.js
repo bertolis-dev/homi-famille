@@ -31,7 +31,7 @@ export function createApi(base, { providers, online = false, many = online, poll
     if (req.body) for await (const c of req.body) { n += c.length; if (n > max) throw new Refus(413, 'Ce fichier dépasse 10 Mo.'); chunks.push(c); }
     return Buffer.concat(chunks);
   }
-  const json = async (req) => { try { const v = JSON.parse((await body(req)).toString() || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch (e) { if (e instanceof Refus) throw e; } throw new Refus(400, 'Demande illisible.'); };
+  const json = async (req, max) => { try { const v = JSON.parse((await body(req, max)).toString() || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch (e) { if (e instanceof Refus) throw e; } throw new Refus(400, 'Demande illisible.'); };
   const str = (v, label, max = 80) => { const s = typeof v === 'string' ? v.trim() : ''; if (!s || s.length > max) throw new Refus(400, `« ${label} » est obligatoire.`); return s; };
   const password = (v) => { if (typeof v !== 'string' || v.length < 10 || v.length > 200) throw new Refus(400, 'Le mot de passe doit contenir au moins 10 caractères.'); return v; };
   // La date de naissance donne l'âge et l'anniversaire.
@@ -116,6 +116,10 @@ export function createApi(base, { providers, online = false, many = online, poll
       return enter(m.id);
     },
     'POST /api/logout': async (req) => { await auth.endSession(base, req); return online ? {} : Response.json({}, { headers: { 'Set-Cookie': auth.cookie('') } }); },
+    // Relais de la maison : relié une fois par un code, puis reconnu par sa clé.
+    'POST /api/relais/lier': async (req, ip) => { const k = `ip:${ip}`; await guard([k]); const r = await school.claim((await json(req)).code); if (!r) { await limiter.count(k); throw new Refus(400, 'Ce code n’est pas valable ou a expiré. Créez-en un nouveau dans HOMI.'); } return r; },
+    'POST /api/relais/envoi': async (req) => { const r = await school.relay(req.headers.get('x-relais')); if (!r) throw new Refus(401, 'Ce relais n’est plus relié à HOMI.'); return school.receive(r, await json(req, 4e6)); },
+    'POST /api/relais/oublier': async (req) => { const r = await school.relay(req.headers.get('x-relais')); return r ? school.unpair(r) : {}; },
     // Appelé toutes les quinze minutes par la base Supabase.
     'POST /api/tick': async (req) => { if (!online || !same(req.headers.get('x-tick') || '', base.sign('tick'))) throw new Refus(403, 'Demande refusée.'); await sweep(); const p = school.tick().catch(() => {}); if (defer) defer(p); else await p; return {}; },
   };
@@ -201,6 +205,7 @@ export function createApi(base, { providers, online = false, many = online, poll
       else throw new Refus(400, 'Service scolaire inconnu.');
       return school.connect(store, me.id, b.provider, secret, label, b.account || undefined);
     }],
+    ['POST', /^\/api\/school\/relais$/, ({ me, store }) => school.pair(store, me.id)],
     ['POST', /^\/api\/school\/answer$/, async ({ me, store, notify }, req) => { const b = await json(req); return school.answer(store, me.id, String(b.flow), b.answer); }],
     ['POST', /^\/api\/school\/sync$/, async ({ me, store, notify }, req) => { const b = await json(req); await school.refresh(store, b.force ? 60e3 : 10 * 60e3); return {}; }],
     ['DELETE', /^\/api\/school\/accounts\/([\w-]+)$/, async ({ me, store, notify }, req, [id]) => { await store.run('DELETE FROM school_accounts WHERE family=:fam AND id=?', id); await notify('school'); return {}; }],

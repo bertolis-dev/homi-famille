@@ -5,7 +5,7 @@ import { Seg, Head, Empty, Panel, Icon, Who, useTab } from '../ui.js';
 import { HwRow } from './home.js';
 import { today, addDays, monday } from '../dates.js';
 import { Trend } from '../charts.js';
-const PROV = { ecoledirecte: 'École Directe', pronote: 'Pronote', demo: 'Démonstration' };
+const PROV = { ecoledirecte: 'École Directe', relais: 'École Directe', pronote: 'Pronote', demo: 'Démonstration' };
 const ago = (t) => { if (!t) return 'jamais mis à jour'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'à jour à l’instant' : m < 60 ? `à jour il y a ${m} min` : m < 1440 ? `à jour il y a ${Math.round(m / 60)} h` : `à jour il y a ${Math.round(m / 1440)} j`; };
 
 async function readQr(file) {
@@ -19,6 +19,15 @@ async function readQr(file) {
   throw new Error('Aucun QR code lisible sur cette image. Recadrez la capture au plus près du code.');
 }
 const F = ({ l, ...p }) => html`<label class="f"><span>${l}</span><input ...${p} required /></label>`;
+// En ligne, École Directe refuse le serveur : c'est un ordinateur de la famille qui lit les notes et les envoie.
+function Relay({ back }) {
+  const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [n] = useState(S.school.accounts.length), done = code && S.school.accounts.length > n;
+  if (done) return html`<div class="stack"><p><b>L’ordinateur est relié.</b></p><p>Continuez dans la fenêtre HOMI Relais : entrez-y vos codes École Directe. Les notes arriveront ici ensuite.</p><div class="acts"><button class="btn main" onClick=${closeDialog}>Terminé</button></div></div>`;
+  return html`<div class="stack"><p>École Directe n’accepte pas les serveurs en ligne. Un ordinateur de la maison lit donc les notes et les envoie à HOMI. Vos codes École Directe ne quittent pas cet ordinateur.</p>
+    <ol class="how"><li>Sur l’ordinateur, ouvrez le programme <b>HOMI Relais</b>.</li><li>Créez un code ici et recopiez-le dans le programme.</li><li>Entrez vos codes École Directe dans le programme, jamais ici.</li></ol>
+    ${code ? html`<div class="guess"><p class="small soft">Code à recopier, valable quinze minutes</p><p class="big num">${code}</p></div>` : html`<p class="small soft">L’ordinateur doit être allumé pour que les notes se mettent à jour.</p>`}
+    <div class="acts">${back}<button class="btn main" disabled=${busy} onClick=${async () => { setBusy(true); const r = await act(() => api('POST', 'school/relais')); setBusy(false); if (r) setCode(r.code); }}>${code ? 'Nouveau code' : 'Créer un code'}</button></div></div>`;
+}
 function Connect({ start, account }) {
   const [step, setStep] = useState(start || ''), [v, setV] = useState({ as: 'parent' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ask, setAsk] = useState(null), [qr, setQr] = useState(''), [show, setShow] = useState(false);
   const back = step !== (start || '') && html`<button type="button" class="btn" onClick=${() => { setStep(start || ''); setErr(''); }}>Retour</button>`;
@@ -30,6 +39,7 @@ function Connect({ start, account }) {
   if (ask) { const c = ask.challenge, answer = (a) => go(() => api('POST', 'school/answer', { flow: ask.flow, answer: a }));
     return html`<div class="stack"><p>${c.question}</p>${c.type === 'choice' ? html`<div class="choice">${c.choices.map((x, i) => html`<button key=${i} disabled=${busy} onClick=${() => answer(i)}>${x}</button>`)}</div>` : html`<form class="form" onSubmit=${(e) => { e.preventDefault(); answer(v.pin); }}><${F} l="Code PIN" inputmode="numeric" autocomplete="off" ...${on('pin')} /><div class="acts"><button class="btn main" disabled=${busy}>Valider</button></div></form>`}<p class="small soft">Question posée par votre établissement. HOMI ne l’enregistre pas ; vous avez dix minutes pour répondre.</p></div>`; }
   if (!step || step === 'deux') return html`<div class="choice">${!step && html`<button onClick=${() => setStep('ecoledirecte')}><b>École Directe</b><span class="small soft">Avec l’identifiant et le mot de passe habituels</span></button>`}<button onClick=${() => setStep('qr')}><b>Pronote, avec un QR code</b><span class="small soft">Conseillé. Fonctionne aussi si vous passez par un ENT ou ÉduConnect</span></button><button onClick=${() => setStep('pronote')}><b>Pronote, avec un mot de passe</b><span class="small soft">Seulement si vous vous connectez directement sur le site Pronote</span></button></div>`;
+  if (step === 'ecoledirecte' && API) return html`<${Relay} back=${back} />`;
   if (step === 'ecoledirecte') return html`<form class="form" onSubmit=${send(() => ({ provider: 'ecoledirecte', username: (v.username || '').trim(), password: v.password }))}><p>Entrez les mêmes codes que sur ecoledirecte.com, avec un compte parent ou élève. Le compte parent trouve tous les enfants scolarisés dans l’établissement.</p><${F} l="Identifiant École Directe" ...${id} ...${on('username')} /><${F} l="Mot de passe École Directe" type=${show ? 'text' : 'password'} ...${id} ...${on('password')} />${See}<p class="small soft">Pour rester à jour, HOMI garde ce mot de passe chiffré ${API ? 'sur son serveur' : 'sur cet ordinateur'} et ne l’envoie qu’à École Directe. Retirer le compte l’efface.</p>${Err}${Go()}</form>`;
   if (step === 'qr') return html`<form class="form" onSubmit=${send(() => ({ provider: 'pronote', qr, pin: v.pin }))}><ol class="how"><li>Ouvrez Pronote dans un navigateur, sur votre espace Parents.</li><li>Cliquez sur l’icône QR code, en haut près de votre nom.</li><li>Choisissez un code à 4 chiffres et générez le QR code.</li><li>Faites une capture d’écran, puis ajoutez-la ici dans les dix minutes.</li></ol>
     <label class="f"><span>Image du QR code</span><input type="file" accept="image/*" onChange=${async (e) => { const f = e.target.files[0]; setQr(''); setErr(''); if (f) try { setQr(await readQr(f)); } catch (x) { setErr(x.message || 'Image illisible.'); } }} />${qr && html`<span class="small ok">QR code reconnu</span>`}</label><${F} l="Code à 4 chiffres" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" ...${on('pin')} />${Err}<div class="acts">${back}<button class="btn main" disabled=${busy || !qr}>${busy ? 'Connexion…' : 'Relier le compte'}</button></div></form>`;
@@ -37,8 +47,8 @@ function Connect({ start, account }) {
 }
 const connect = (start) => openDialog({ ecoledirecte: 'Relier École Directe', deux: 'Relier Pronote' }[start] || 'Relier un compte scolaire', () => html`<${Connect} start=${start} />`);
 // Les deux services, proposés directement sur la page.
-const Choose = () => html`<div class="choice"><button onClick=${() => connect('ecoledirecte')}><b>École Directe</b><span class="small soft">Avec l’identifiant et le mot de passe habituels</span></button><button onClick=${() => connect('deux')}><b>Pronote</b><span class="small soft">Avec un QR code ou un mot de passe</span></button></div>`;
-const Troubles = () => S.school.accounts.filter((a) => a.status !== 'ok').map((a) => html`<div class="alert" role="status" key=${a.id}><span><b>${PROV[a.provider]}.</b> ${a.message}</span>${a.status === 'reconnect' && html`<button class="btn" onClick=${() => reconnect(a)}>Reconnecter</button>`}</div>`);
+const Choose = () => html`<div class="choice"><button onClick=${() => connect('ecoledirecte')}><b>École Directe</b><span class="small soft">${API ? 'Avec un ordinateur de la maison' : 'Avec l’identifiant et le mot de passe habituels'}</span></button><button onClick=${() => connect('deux')}><b>Pronote</b><span class="small soft">Avec un QR code ou un mot de passe</span></button></div>`;
+const Troubles = () => S.school.accounts.filter((a) => a.status !== 'ok').map((a) => html`<div class="alert" role="status" key=${a.id}><span><b>${PROV[a.provider]}.</b> ${a.message}</span>${a.status === 'reconnect' && a.provider !== 'relais' && html`<button class="btn" onClick=${() => reconnect(a)}>Reconnecter</button>`}</div>`);
 const reconnect = (a) => openDialog(`Reconnecter ${PROV[a.provider]}`, () => html`<${Connect} start=${a.provider === 'pronote' ? 'qr' : a.provider} account=${a.id} />`);
 const manage = () => openDialog('Comptes scolaires', Manage);
 function Manage() {

@@ -6,6 +6,8 @@ import { today, addDays, monday } from '../../public/js/dates.js';
 const V = '8.1.0';
 const UA = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v${V}`;
 const EXPIRED = [401, 520, 525];
+// École Directe ferme sa porte à certains hébergeurs : la demande est refusée avant même de regarder le mot de passe.
+const refused = (res) => { if (res.status === 403) throw new SchoolError('École Directe refuse les demandes venant du serveur de HOMI. Vos codes ne sont pas en cause : inutile de les changer ou de réessayer.', { wait: 864e5 }); };
 
 export class EcoleDirecte {
   constructor(secret, { base = 'https://api.ecoledirecte.com/v3', fetcher = fetch } = {}) {
@@ -22,6 +24,7 @@ export class EcoleDirecte {
     try { res = await this.fetch(url, { method: 'POST', headers, body: 'data=' + encodeURIComponent(JSON.stringify(body)), signal: AbortSignal.timeout(20000) }); }
     catch { throw new SchoolError('École Directe ne répond pas pour le moment.'); }
     if (res.status === 429) throw new SchoolError('École Directe demande de ralentir. Prochain essai dans deux heures.', { wait: 72e5 });
+    refused(res);
     try { json = await res.json(); } catch { throw new SchoolError('École Directe a renvoyé une réponse illisible.'); }
     this.twofa = res.headers.get('2fa-token') || this.twofa;
     const token = res.headers.get('x-token') || json.token;
@@ -30,10 +33,12 @@ export class EcoleDirecte {
   }
   async login() {
     this.s.token = this.twofa = this.gtk = undefined;
+    let door;
     try {
-      const r = await this.fetch(`${this.base}/login.awp?gtk=1&v=${V}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
+      const r = door = await this.fetch(`${this.base}/login.awp?gtk=1&v=${V}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
       this.gtk = r.headers.getSetCookie().map((c) => /^GTK=([^;]+)/.exec(c)?.[1]).find(Boolean);
     } catch { throw new SchoolError('École Directe ne répond pas pour le moment.'); }
+    refused(door); // le mot de passe n'est alors pas envoyé
     const { cn = '', cv = '' } = this.s;
     const r = await this.post('/login.awp', { identifiant: this.s.username, motdepasse: this.s.password, isReLogin: false, uuid: this.s.uuid, cn, cv, fa: cn ? [{ cn, cv }] : [] });
     if (r.code === 250) return this.question();

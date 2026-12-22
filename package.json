@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node server/index.js",
     "maison": "node server/index.js --reseau",
+    "relais": "node relais/index.js",
     "demo": "node server/index.js --demo",
     "test": "node --test \"test/*.test.js\"",
     "fonction": "node scripts/fonction.mjs",

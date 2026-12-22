@@ -1,6 +1,7 @@
 // Connecteur Pronote, via la bibliothèque libre Pawnote. Aucun mot de passe n'est conservé :
 // Pronote remet un jeton à usage unique, renouvelé à chaque connexion.
 import crypto from 'node:crypto';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import * as P from '@blockshub/pawnote-lts';
 import { SchoolError, SchoolChallenge, plain } from './common.js';
 import { currentPeriod } from './ecoledirecte.js';
@@ -22,6 +23,26 @@ function explain(e) {
   if (is('PageUnavailableError', 'BusyPageError', 'ServerSideError')) return new SchoolError('Le Pronote de l’établissement est indisponible pour le moment.');
   return new SchoolError('Pronote ne répond pas comme prévu. Nouvel essai bientôt.');
 }
+// Un compte parent doit préciser l'enfant dans chaque demande, sinon Pronote refuse l'accès et ferme la session.
+// Pawnote 1.6.4 l'oublie (BlocksHub/Pawnote-LTS, problème nº 5) : on l'ajoute juste avant l'envoi.
+const md5 = (b) => crypto.createHash('md5').update(b).digest();
+export function nameChild(content, { information: i, userResource: r }) {
+  const env = JSON.parse(content), field = 'dataSec' in env ? 'dataSec' : 'donneesSec', key = md5(Buffer.from(i.aesKey, 'latin1')), iv = md5(Buffer.from(i.aesIV, 'latin1'));
+  let d = env[field];
+  if (!i.skipEncryption) { const c = crypto.createDecipheriv('aes-128-cbc', key, iv); d = Buffer.concat([c.update(d, 'hex'), c.final()]); if (i.skipCompression) d = d.toString('utf8'); }
+  if (!i.skipCompression) d = Buffer.from(inflateRawSync(typeof d === 'string' ? Buffer.from(d, 'hex') : d).toString('latin1'), 'hex').toString('utf8');
+  const packed = typeof d === 'string'; if (packed) d = JSON.parse(d);
+  const sign = d.Signature || d._Signature_; if (!sign) return content;
+  sign.membre = { N: r.id, G: r.kind };
+  if (!i.skipCompression) d = deflateRawSync(Buffer.from(Buffer.from(JSON.stringify(d), 'utf8').toString('hex'), 'latin1'), { level: 6 }); else if (packed) d = Buffer.from(JSON.stringify(d), 'utf8');
+  if (!i.skipEncryption) { const c = crypto.createCipheriv('aes-128-cbc', key, iv); d = Buffer.concat([c.update(d), c.final()]).toString('hex'); } else if (Buffer.isBuffer(d)) d = d.toString('hex');
+  env[field] = d; return JSON.stringify(env);
+}
+function withChild(session) {
+  const send = session.fetcher;
+  if (send) session.fetcher = (q) => send(session.user && session.userResource && session.information.accountKind === P.AccountKind.PARENT && q.content ? { ...q, content: nameChild(q.content, session) } : q);
+  return session;
+}
 const points = (g) => (g && g.kind === P.GradeKind.Grade && Number.isFinite(g.points) ? g.points : null);
 const KIND_TEXT = { 1: 'Absent', 2: 'Dispensé', 3: 'Non noté', 4: 'Inapte', 5: 'Non rendu', 6: 'Absent (0)', 7: 'Non rendu (0)', 8: 'Félicitations' };
 
@@ -29,7 +50,7 @@ export class Pronote {
   constructor(secret, lib = P) { this.s = { device: crypto.randomUUID(), ...secret }; this.lib = lib; }
   // `save` est appelé dès que le nouveau jeton arrive : le perdre obligerait à tout reconnecter.
   async start(save) {
-    const L = this.lib, session = L.createSessionHandle();
+    const L = this.lib, session = withChild(L.createSessionHandle());
     let r;
     try {
       const deviceUUID = this.s.device;
@@ -63,7 +84,7 @@ export class Pronote {
   }
   async answer(state, pin) {
     const { handle, ...rest } = unpack(state);
-    await this.finish(Object.assign(this.lib.createSessionHandle(), rest), handle, String(pin ?? ''));
+    await this.finish(withChild(Object.assign(this.lib.createSessionHandle(), rest)), handle, String(pin ?? ''));
   }
   async finish(session, handle, pin, save) {
     const L = this.lib;

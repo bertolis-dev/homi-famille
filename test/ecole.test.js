@@ -62,6 +62,11 @@ test('École Directe : mauvais mot de passe et mauvaise réponse demandent une a
   const c = new EcoleDirecte({ username: 'p', password: 'bon' }, { fetcher: ed.fetcher }), ask = await c.connect().catch((e) => e);
   await assert.rejects(c.answer(ask.state, 0), (e) => e.reconnect);
 });
+test('École Directe : serveur refusé, message clair et mot de passe jamais envoyé', async () => {
+  const sent = [], fetcher = async (u, o = {}) => { sent.push(o.method || 'GET'); return new Response('<html><h1>403 Forbidden</h1></html>', { status: 403 }); };
+  await assert.rejects(new EcoleDirecte({ username: 'p', password: 'bon' }, { fetcher }).connect(), (e) => e instanceof SchoolError && !e.reconnect && /pas en cause/.test(e.message));
+  assert.deepEqual(sent, ['GET']);
+});
 test('École Directe : cahier de textes vide ou inattendu', () => { assert.deepEqual(normalizeHomework([]), []); assert.deepEqual(normalizeHomework(null), []); assert.deepEqual(normalizeHomework({ '2026-12-01': null }), []); });
 
 const period = { id: 'x', name: 'Trimestre 1', kind: 1, startDate: new Date(2020, 8, 1), endDate: new Date(2090, 0, 1) }, G = (points, kind = 0) => ({ kind, points });

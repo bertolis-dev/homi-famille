@@ -3722,9 +3722,9 @@ var require_md5 = __commonJS({
     var forge = require_forge();
     require_md();
     require_util();
-    var md52 = module.exports = forge.md5 = forge.md5 || {};
-    forge.md.md5 = forge.md.algorithms.md5 = md52;
-    md52.create = function() {
+    var md53 = module.exports = forge.md5 = forge.md5 || {};
+    forge.md.md5 = forge.md.algorithms.md5 = md53;
+    md53.create = function() {
       if (!_initialized) {
         _init();
       }
@@ -19438,10 +19438,10 @@ var Builder = class extends NotTagged {
 };
 function build(query2, options) {
   const values2 = [], oids = [], o3 = { transform: options.transform, infer: options.infer !== false, resolve: options.resolve, values: values2, oids, dynamic: !query2.tagged };
-  const text3 = query2.tagged ? stringify(query2, o3) : (query2.args.forEach((x2) => value(x2, o3)), "" + query2.strings[0]);
+  const text4 = query2.tagged ? stringify(query2, o3) : (query2.args.forEach((x2) => value(x2, o3)), "" + query2.strings[0]);
   if (values2.length >= 65534)
     throw Errors.generic("MAX_PARAMETERS_EXCEEDED", "Max number of parameters (65534) exceeded");
-  return { strings: query2.strings, dynamic: o3.dynamic, text: text3, values: values2, oids };
+  return { strings: query2.strings, dynamic: o3.dynamic, text: text4, values: values2, oids };
 }
 function stringify(q2, o3) {
   let string2 = q2.strings[0];
@@ -19455,14 +19455,14 @@ function part(before, x2, o3, after2 = "") {
   return isFragment(x2) && x2.strings === joinStrings ? joined(x2.args[0], o3, before, after2) : x2 instanceof Join ? joined(x2, o3, "", "") : x2 instanceof Builder ? helper(before, x2, o3) : isFragment(x2) ? fragment(x2, o3) : x2 instanceof Identifier ? x2.value : Array.isArray(x2) && isFragment(x2[0]) ? x2.reduce((acc, x3) => acc + " " + fragment(x3, o3), "") : value(x2, o3);
 }
 function joined(join, o3, before, after2) {
-  let text3 = "";
+  let text4 = "";
   join.items.forEach((item, i) => {
-    i > 0 && (text3 = spaced(text3, fragment(join.separator, o3)));
-    text3 = spaced(text3, part("", item, o3));
+    i > 0 && (text4 = spaced(text4, fragment(join.separator, o3)));
+    text4 = spaced(text4, part("", item, o3));
   });
-  before && text3 && !/\s$/.test(before) && !/^\s/.test(text3) && (text3 = " " + text3);
-  after2 && text3 && !/^\s/.test(after2) && !/\s$/.test(text3) && (text3 = text3 + " ");
-  return text3;
+  before && text4 && !/\s$/.test(before) && !/^\s/.test(text4) && (text4 = " " + text4);
+  after2 && text4 && !/^\s/.test(after2) && !/\s$/.test(text4) && (text4 = text4 + " ");
+  return text4;
 }
 function spaced(a2, b2) {
   return a2 && b2 && !/\s$/.test(a2) && !/^\s/.test(b2) ? a2 + " " + b2 : a2 + b2;
@@ -20132,16 +20132,16 @@ function late(q2, error2) {
 }
 function context2(q2) {
   const options = q2.handler.options || {};
-  let text3 = null;
+  let text4 = null;
   if (q2.strings.length) {
     try {
-      text3 = q2.text;
+      text4 = q2.text;
     } catch (error2) {
-      text3 = null;
+      text4 = null;
     }
   }
   return {
-    query: text3,
+    query: text4,
     parameters: void 0,
     database: options.database,
     user: userName(options),
@@ -20296,7 +20296,7 @@ var flush = (w2) => w2.type(H).end();
 var terminate = (w2) => w2.type(X).end();
 var copyDone = (w2) => w2.type(c).end();
 var sslRequest = (w2) => w2.untyped().i32(80877103).endUntyped();
-var query = (w2, text3) => w2.type(Q).str(text3).end();
+var query = (w2, text4) => w2.type(Q).str(text4).end();
 var password = (w2, x2) => w2.type(p).str(x2).end();
 var saslResponse = (w2, x2) => w2.type(p).bytes(x2).end();
 var copyData = (w2, x2) => w2.type(d).bytes(x2).end();
@@ -20349,8 +20349,8 @@ function unbroken(k2, x2) {
 function sasl(w2, mechanism, initial) {
   return w2.type(p).str(mechanism).i32(Buffer2.byteLength(initial)).bytes(initial).end();
 }
-function parse(w2, name, text3, oids = []) {
-  w2.type(P).str(name).str(text3).u16(oids.length);
+function parse(w2, name, text4, oids = []) {
+  w2.type(P).str(name).str(text4).u16(oids.length);
   for (let j2 = 0; j2 < oids.length; j2++)
     w2.i32(oids[j2] | 0);
   return w2.end();
@@ -21073,17 +21073,17 @@ function xor(a2, b2) {
 function pgpass(file, host, port, database, user) {
   if (!file)
     return null;
-  let text3;
+  let text4;
   try {
     const stat = fs.statSync(file);
     if (!stat.isFile() || default2.platform !== "win32" && stat.mode & 63)
       return null;
-    text3 = fs.readFileSync(file, "utf8");
+    text4 = fs.readFileSync(file, "utf8");
   } catch (_2) {
     return null;
   }
   const wanted = [host, String(port), database, user];
-  for (const line of text3.split(/\r?\n/)) {
+  for (const line of text4.split(/\r?\n/)) {
     const fields = line && line[0] !== "#" ? split(line) : [];
     if (fields.length === 5 && wanted.every((x2, i) => fields[i] === "*" || fields[i] === x2))
       return fields[4];
@@ -21509,8 +21509,8 @@ function Connection(ready2, options, events) {
     }
     return out2;
   }
-  function parse3(x2, name, text3, oids) {
-    parse(out, name, text3, oids);
+  function parse3(x2, name, text4, oids) {
+    parse(out, name, text4, oids);
     x2.parses.push(name);
   }
   function run2(x2, name) {
@@ -21786,8 +21786,8 @@ function Connection(ready2, options, events) {
     answered(x2);
     x2.kind === "describe" ? x2.reject(error2) : x2.query && !x2.query.settled && x2.query.reject(decorate(x2.query, error2));
   }
-  function debug(text3, values2, oids) {
-    typeof options.debug === "function" && options.debug(connection2.id, text3, values2, oids);
+  function debug(text4, values2, oids) {
+    typeof options.debug === "function" && options.debug(connection2.id, text4, values2, oids);
   }
   function wrote(x2) {
     const trace = x2.trace;
@@ -22381,20 +22381,20 @@ function Parsed(columns3, parsers, decoder) {
   variants.push(variant);
   return variant.state;
 }
-function read(state, array, text3, from) {
+function read(state, array, text4, from) {
   const key2 = array ? "array" : "object";
   if (state[key2] !== null)
     return state[key2];
   if (!state.compilable || ++state.seen < after)
     return null;
   try {
-    return state[key2] = compile(state.columns, array, text3, from);
+    return state[key2] = compile(state.columns, array, text4, from);
   } catch (_2) {
     compiles = state.compilable = false;
     return null;
   }
 }
-function compile(columns3, array, text3, from) {
+function compile(columns3, array, text4, from) {
   const locals = [], body = ["let l = 0"], at3 = "x, i, i + l";
   columns3.forEach((c4, j2) => {
     c4.decode ? locals.push("d" + j2 + " = c[" + j2 + "].decode") : c4.parser && locals.push("p" + j2 + " = c[" + j2 + "].parser");
@@ -22416,7 +22416,7 @@ function compile(columns3, array, text3, from) {
     "from",
     // eslint-disable-line
     (locals.length ? "const " + locals.join(", ") + "\n" : "") + "return function row(x, i) {\n" + body.filter(Boolean).join("\n") + "\n}"
-  )(columns3, text3, from);
+  )(columns3, text4, from);
 }
 
 // node_modules/postgres/src/pool.js
@@ -22781,13 +22781,13 @@ function Pool(options, types2) {
     drain();
   }
   function runner(c4) {
-    return (text3) => new Promise((resolve, reject2) => {
-      const q2 = new Query([text3], [], Object.assign(() => {
+    return (text4) => new Promise((resolve, reject2) => {
+      const q2 = new Query([text4], [], Object.assign(() => {
       }, { options }), { simple: true });
       q2.executed = true;
       q2.watch(resolve, reject2);
       bound(c4, q2);
-      c4.simple(q2, text3);
+      c4.simple(q2, text4);
     });
   }
   function bound(c4, q2) {
@@ -22811,14 +22811,14 @@ function Pool(options, types2) {
     typesLoading = true;
     c4.loading = types2.named;
     c4.typing = null;
-    types2.load((text3) => new Promise((resolve, reject2) => {
-      const q2 = new Query([text3], [], Object.assign(() => {
+    types2.load((text4) => new Promise((resolve, reject2) => {
+      const q2 = new Query([text4], [], Object.assign(() => {
       }, { options }), { simple: true });
       q2.executed = true;
       q2.watch(resolve, reject2);
       types2.named || (c4.typing = q2);
       bound(c4, q2);
-      c4.simple(q2, text3);
+      c4.simple(q2, text4);
     })).then(
       () => typesLoaded = true,
       (error2) => answered(error2) ? typesLoaded = true : error2 && error2.code === "TYPE_NOT_FOUND" && (typesError = error2, typesFailed = now2())
@@ -23106,25 +23106,25 @@ var limit2 = 2e3;
 function alone(x2) {
   return x2.alone === void 0 ? x2.alone = opens(x2.text) : x2.alone;
 }
-function opens(text3) {
-  if (begins.test(text3))
+function opens(text4) {
+  if (begins.test(text4))
     return true;
   starts.lastIndex = 0;
   let match;
-  while (match = starts.exec(text3)) {
+  while (match = starts.exec(text4)) {
     const from = match.index + 5;
     let i = from;
     while (true) {
-      while (i < text3.length && /\s/.test(text3[i]))
+      while (i < text4.length && /\s/.test(text4[i]))
         i++;
-      if (text3[i] !== "/" || text3[i + 1] !== "*")
+      if (text4[i] !== "/" || text4[i + 1] !== "*")
         break;
-      const end = text3.indexOf("*/", i + 2);
+      const end = text4.indexOf("*/", i + 2);
       if (end === -1)
         return false;
       i = end + 2;
     }
-    if (i > from && transaction.test(text3.slice(i, i + 12)))
+    if (i > from && transaction.test(text4.slice(i, i + 12)))
       return true;
     starts.lastIndex = Math.max(starts.lastIndex, i);
   }
@@ -23135,11 +23135,11 @@ function Statements(scheduler) {
   let counter = 1, clock3 = 0;
   const texts = /* @__PURE__ */ new Map();
   return { get, clear, known };
-  function known(text3) {
-    let x2 = texts.get(text3);
+  function known(text4) {
+    let x2 = texts.get(text4);
     if (x2)
       return x2;
-    texts.set(text3, x2 = { text: text3, est: void 0, alone: void 0, params: void 0 });
+    texts.set(text4, x2 = { text: text4, est: void 0, alone: void 0, params: void 0 });
     texts.size > limit2 && texts.delete(texts.keys().next().value);
     return x2;
   }
@@ -23167,33 +23167,33 @@ function Statements(scheduler) {
     }
     return true;
   }
-  function unnamed(text3) {
+  function unnamed(text4) {
     return {
       key: null,
       live: false,
       name: "",
-      text: text3,
+      text: text4,
       ends: void 0,
       shape: void 0,
       version: 0,
       used: 0,
-      cost: scheduler ? known(text3) : null,
-      seen: known(text3)
+      cost: scheduler ? known(text4) : null,
+      seen: known(text4)
     };
   }
-  function add(key2, text3) {
+  function add(key2, text4) {
     const statement2 = {
       key: key2,
       live: true,
       name: prefix + counter++,
-      text: text3,
+      text: text4,
       ends: void 0,
       shape: void 0,
       version: 0,
       used: clock3++,
       cost: { est: void 0 },
       alone: void 0,
-      seen: known(text3)
+      seen: known(text4)
     };
     map.set(key2, statement2);
     map.size > limit2 && evict();
@@ -23885,8 +23885,8 @@ function Postgres(a2, b2) {
   function identifier(x2) {
     return '"' + x2.replace(/"/g, '""') + '"';
   }
-  function control(lease, text3) {
-    const q2 = new Query([text3], [], Object.assign((q3) => lease.send(q3), { options, cancel: pool.cancel }), { simple: true });
+  function control(lease, text4) {
+    const q2 = new Query([text4], [], Object.assign((q3) => lease.send(q3), { options, cancel: pool.cancel }), { simple: true });
     return q2.execute();
   }
   async function end(options2) {
@@ -24893,6 +24893,9 @@ var b64 = (s) => Buffer2.from(String(s ?? ""), "base64").toString("utf8");
 var V = "8.1.0";
 var UA = `Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v${V}`;
 var EXPIRED = [401, 520, 525];
+var refused2 = (res) => {
+  if (res.status === 403) throw new SchoolError("École Directe refuse les demandes venant du serveur de HOMI. Vos codes ne sont pas en cause : inutile de les changer ou de réessayer.", { wait: 864e5 });
+};
 var EcoleDirecte = class {
   constructor(secret, { base = "https://api.ecoledirecte.com/v3", fetcher = fetch } = {}) {
     this.s = { uuid: crypto4.randomUUID(), ...secret };
@@ -24916,6 +24919,7 @@ var EcoleDirecte = class {
       throw new SchoolError("École Directe ne répond pas pour le moment.");
     }
     if (res.status === 429) throw new SchoolError("École Directe demande de ralentir. Prochain essai dans deux heures.", { wait: 72e5 });
+    refused2(res);
     try {
       json2 = await res.json();
     } catch {
@@ -24928,12 +24932,14 @@ var EcoleDirecte = class {
   }
   async login() {
     this.s.token = this.twofa = this.gtk = void 0;
+    let door;
     try {
-      const r3 = await this.fetch(`${this.base}/login.awp?gtk=1&v=${V}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(2e4) });
+      const r3 = door = await this.fetch(`${this.base}/login.awp?gtk=1&v=${V}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(2e4) });
       this.gtk = r3.headers.getSetCookie().map((c4) => /^GTK=([^;]+)/.exec(c4)?.[1]).find(Boolean);
     } catch {
       throw new SchoolError("École Directe ne répond pas pour le moment.");
     }
+    refused2(door);
     const { cn = "", cv = "" } = this.s;
     const r2 = await this.post("/login.awp", { identifiant: this.s.username, motdepasse: this.s.password, isReLogin: false, uuid: this.s.uuid, cn, cv, fa: cn ? [{ cn, cv }] : [] });
     if (r2.code === 250) return this.question();
@@ -25081,6 +25087,7 @@ var normalizeAbsences = (d4) => [
 // server/school/pronote.js
 init_globales();
 import crypto5 from "node:crypto";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 // node_modules/@blockshub/pawnote-lts/dist/index.mjs
 var dist_exports = {};
@@ -30545,6 +30552,35 @@ function explain(e) {
   if (is2("PageUnavailableError", "BusyPageError", "ServerSideError")) return new SchoolError("Le Pronote de l’établissement est indisponible pour le moment.");
   return new SchoolError("Pronote ne répond pas comme prévu. Nouvel essai bientôt.");
 }
+var md52 = (b2) => crypto5.createHash("md5").update(b2).digest();
+function nameChild(content, { information: i, userResource: r2 }) {
+  const env2 = JSON.parse(content), field2 = "dataSec" in env2 ? "dataSec" : "donneesSec", key2 = md52(Buffer2.from(i.aesKey, "latin1")), iv = md52(Buffer2.from(i.aesIV, "latin1"));
+  let d4 = env2[field2];
+  if (!i.skipEncryption) {
+    const c4 = crypto5.createDecipheriv("aes-128-cbc", key2, iv);
+    d4 = Buffer2.concat([c4.update(d4, "hex"), c4.final()]);
+    if (i.skipCompression) d4 = d4.toString("utf8");
+  }
+  if (!i.skipCompression) d4 = Buffer2.from(inflateRawSync(typeof d4 === "string" ? Buffer2.from(d4, "hex") : d4).toString("latin1"), "hex").toString("utf8");
+  const packed = typeof d4 === "string";
+  if (packed) d4 = JSON.parse(d4);
+  const sign = d4.Signature || d4._Signature_;
+  if (!sign) return content;
+  sign.membre = { N: r2.id, G: r2.kind };
+  if (!i.skipCompression) d4 = deflateRawSync(Buffer2.from(Buffer2.from(JSON.stringify(d4), "utf8").toString("hex"), "latin1"), { level: 6 });
+  else if (packed) d4 = Buffer2.from(JSON.stringify(d4), "utf8");
+  if (!i.skipEncryption) {
+    const c4 = crypto5.createCipheriv("aes-128-cbc", key2, iv);
+    d4 = Buffer2.concat([c4.update(d4), c4.final()]).toString("hex");
+  } else if (Buffer2.isBuffer(d4)) d4 = d4.toString("hex");
+  env2[field2] = d4;
+  return JSON.stringify(env2);
+}
+function withChild(session) {
+  const send = session.fetcher;
+  if (send) session.fetcher = (q2) => send(session.user && session.userResource && session.information.accountKind === V2.PARENT && q2.content ? { ...q2, content: nameChild(q2.content, session) } : q2);
+  return session;
+}
 var points = (g2) => g2 && g2.kind === B2.Grade && Number.isFinite(g2.points) ? g2.points : null;
 var KIND_TEXT = { 1: "Absent", 2: "Dispensé", 3: "Non noté", 4: "Inapte", 5: "Non rendu", 6: "Absent (0)", 7: "Non rendu (0)", 8: "Félicitations" };
 var Pronote = class {
@@ -30554,7 +30590,7 @@ var Pronote = class {
   }
   // `save` est appelé dès que le nouveau jeton arrive : le perdre obligerait à tout reconnecter.
   async start(save) {
-    const L2 = this.lib, session = L2.createSessionHandle();
+    const L2 = this.lib, session = withChild(L2.createSessionHandle());
     let r2;
     try {
       const deviceUUID = this.s.device;
@@ -30590,7 +30626,7 @@ var Pronote = class {
   }
   async answer(state, pin) {
     const { handle, ...rest } = unpack(state);
-    await this.finish(Object.assign(this.lib.createSessionHandle(), rest), handle, String(pin ?? ""));
+    await this.finish(withChild(Object.assign(this.lib.createSessionHandle(), rest)), handle, String(pin ?? ""));
   }
   async finish(session, handle, pin, save) {
     const L2 = this.lib;
@@ -30710,6 +30746,9 @@ function addOverview(r2, period, o3) {
   });
 }
 
+// server/school/sync.js
+import { randomBytes, randomInt } from "node:crypto";
+
 // server/scope.js
 init_globales();
 function scoped(store, family) {
@@ -30745,20 +30784,23 @@ function schoolService(base, notify, extra = {}, defer = () => {
     await store.tx(async (t) => {
       if (replace) await t.run(`UPDATE school_accounts SET secret=?, status='ok', message=NULL, label=?, retry_at=NULL WHERE family=:fam AND id=?`, secret, label, id);
       else await t.run(`INSERT INTO school_accounts(family,id,provider,label,secret,status) VALUES(:fam,?,?,?,?,'ok')`, id, provider, label, secret);
-      for (const s of students) {
-        const old = await t.get("SELECT id FROM students WHERE family=:fam AND account=? AND (ext=? OR name=?)", id, s.ext, s.name);
-        if (old) await t.run("UPDATE students SET ext=?, name=?, class=?, school=? WHERE family=:fam AND id=?", s.ext, s.name, s.class, s.school, old.id);
-        else {
-          const flat = (x2) => x2.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-          const words = flat(s.name).split(/[\s-]+/);
-          const hits = (await t.all("SELECT id, name FROM members WHERE family=:fam")).filter((m2) => words.includes(flat(m2.name).split(/[\s-]+/)[0]));
-          await t.run("INSERT INTO students(family,id,account,ext,name,class,school,member) VALUES(:fam,?,?,?,?,?,?,?)", newId(), id, s.ext, s.name, s.class, s.school, hits.length === 1 ? hits[0].id : null);
-        }
-      }
+      await enroll(t, id, students);
     });
     defer(sync2(id).catch(() => {
     }));
     return { account: id };
+  }
+  async function enroll(t, id, students) {
+    for (const s of students) {
+      const old = await t.get("SELECT id FROM students WHERE family=:fam AND account=? AND (ext=? OR name=?)", id, s.ext, s.name);
+      if (old) await t.run("UPDATE students SET ext=?, name=?, class=?, school=? WHERE family=:fam AND id=?", s.ext, s.name, s.class, s.school, old.id);
+      else {
+        const flat = (x2) => x2.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+        const words = flat(s.name).split(/[\s-]+/);
+        const hits = (await t.all("SELECT id, name FROM members WHERE family=:fam")).filter((m2) => words.includes(flat(m2.name).split(/[\s-]+/)[0]));
+        await t.run("INSERT INTO students(family,id,account,ext,name,class,school,member) VALUES(:fam,?,?,?,?,?,?,?)", newId(), id, s.ext, s.name, s.class, s.school, hits.length === 1 ? hits[0].id : null);
+      }
+    }
   }
   async function guarded(store, owner, provider, client, label, replace, run3) {
     try {
@@ -30790,6 +30832,12 @@ function schoolService(base, notify, extra = {}, defer = () => {
     if (!busy.has(id)) busy.set(id, run2(id).finally(() => busy.delete(id)));
     return busy.get(id);
   }
+  async function record(t, id, old, data) {
+    if (!await t.get("SELECT 1 FROM students WHERE family=:fam AND id=?", id)) return;
+    await t.run("UPDATE students SET data=? WHERE family=:fam AND id=?", JSON.stringify(data), id);
+    if (old) for (const n3 of changes(old, data)) await t.run("INSERT INTO news(family,student,type,title,body,at) VALUES(:fam,?,?,?,?,?)", id, n3.type, n3.title, n3.body, Date.now());
+    await t.run("DELETE FROM news WHERE family=:fam AND student=? AND id NOT IN (SELECT id FROM news WHERE student=? ORDER BY id DESC LIMIT ?)", id, id, MAX_NEWS);
+  }
   async function run2(id) {
     const [acc] = await base.all("UPDATE school_accounts SET busy_until=? WHERE id=? AND COALESCE(busy_until,0)<? RETURNING *", Date.now() + LEASE, id, Date.now());
     if (!acc) return;
@@ -30803,12 +30851,7 @@ function schoolService(base, notify, extra = {}, defer = () => {
         const old = st2.data ? JSON.parse(st2.data) : null;
         const data = await client.read(st2.ext, old, save);
         data.missing?.forEach((m2) => missing.add(m2));
-        await store.tx(async (t) => {
-          if (!await t.get("SELECT 1 FROM students WHERE family=:fam AND id=?", st2.id)) return;
-          await t.run("UPDATE students SET data=? WHERE family=:fam AND id=?", JSON.stringify(data), st2.id);
-          if (old) for (const n3 of changes(old, data)) await t.run("INSERT INTO news(family,student,type,title,body,at) VALUES(:fam,?,?,?,?,?)", st2.id, n3.type, n3.title, n3.body, Date.now());
-          await t.run("DELETE FROM news WHERE family=:fam AND student=? AND id NOT IN (SELECT id FROM news WHERE student=? ORDER BY id DESC LIMIT ?)", st2.id, st2.id, MAX_NEWS);
-        });
+        await store.tx((t) => record(t, st2.id, old, data));
       }
       await save(client.secret());
       await store.run(`UPDATE school_accounts SET status='ok', message=?, last_sync=?, retry_at=NULL WHERE family=:fam AND id=?`, missing.size ? `Non disponible cette fois : ${[...missing].join(", ")}.` : null, Date.now(), id);
@@ -30827,15 +30870,56 @@ function schoolService(base, notify, extra = {}, defer = () => {
       await notify(acc.family, "school");
     }
   }
-  const refresh = async (store, age) => Promise.all((await store.all(`SELECT * FROM school_accounts WHERE family=:fam AND status<>'reconnect'`)).filter((a2) => (a2.retry_at || 0) < Date.now() && Date.now() - (a2.last_sync || 0) >= age).map((a2) => sync2(a2.id)));
+  const refresh = async (store, age) => Promise.all((await store.all(`SELECT * FROM school_accounts WHERE family=:fam AND status<>'reconnect' AND provider<>'relais'`)).filter((a2) => (a2.retry_at || 0) < Date.now() && Date.now() - (a2.last_sync || 0) >= age).map((a2) => sync2(a2.id)));
   const tick = async (max2 = 12) => {
     const h2 = clock2.now().getHours(), now2 = Date.now();
     if (h2 < 6 || h2 >= 23) return;
-    const due = await base.all(`SELECT a.id FROM school_accounts a JOIN families f ON f.id=a.family WHERE a.status<>'reconnect' AND COALESCE(a.retry_at,0)<? AND COALESCE(a.last_sync,0)<=? AND COALESCE(a.busy_until,0)<? AND f.seen>? ORDER BY COALESCE(a.last_sync,0) LIMIT ?`, now2, now2 - EVERY + 6e4, now2, now2 - ACTIVE, max2);
+    const due = await base.all(`SELECT a.id FROM school_accounts a JOIN families f ON f.id=a.family WHERE a.status<>'reconnect' AND a.provider<>'relais' AND COALESCE(a.retry_at,0)<? AND COALESCE(a.last_sync,0)<=? AND COALESCE(a.busy_until,0)<? AND f.seen>? ORDER BY COALESCE(a.last_sync,0) LIMIT ?`, now2, now2 - EVERY + 6e4, now2, now2 - ACTIVE, max2);
     const next = async () => {
       for (let a2; a2 = due.shift(); ) await sync2(a2.id);
     };
     await Promise.all([next(), next(), next(), next()]);
+  };
+  const spot = (code) => `relais:${base.sign(`relais:${code}`)}`;
+  async function pair(store, owner) {
+    const code = Array.from({ length: 10 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[randomInt(31)]).join("");
+    await store.run("DELETE FROM flows WHERE family=:fam AND until<?", Date.now());
+    await store.run("INSERT INTO flows(family,id,owner,data,until) VALUES(:fam,?,?,?,?)", spot(code), owner, store.sealJson({}), Date.now() + 9e5);
+    return { code: `${code.slice(0, 5)}-${code.slice(5)}` };
+  }
+  async function claim(code) {
+    const [row] = await base.all("DELETE FROM flows WHERE id=? AND until>? RETURNING family", spot(String(code).toUpperCase().replace(/[^A-Z0-9]/g, "")), Date.now());
+    if (!row) return null;
+    const store = scoped(base, row.family), id = newId(), key2 = randomBytes(32).toString("base64url");
+    await store.run("DELETE FROM school_accounts WHERE family=:fam AND provider='relais' AND id NOT IN (SELECT account FROM students WHERE family=:fam)");
+    await store.run("INSERT INTO school_accounts(family,id,provider,label,secret,status,message) VALUES(:fam,?,'relais','École Directe',?,'ok','En attente du premier envoi de l’ordinateur')", id, store.sealJson({ key: key2 }));
+    await notify(row.family, "school");
+    return { token: `${id}.${key2}`, family: (await base.get("SELECT name FROM families WHERE id=?", row.family)).name };
+  }
+  async function relay(token) {
+    const [id, key2] = String(token || "").split("."), acc = id && key2 && await base.get("SELECT * FROM school_accounts WHERE id=? AND provider='relais'", id);
+    if (!acc) return null;
+    const store = scoped(base, acc.family);
+    return same2(key2, store.openJson(acc.secret).key) ? { id, store, family: acc.family } : null;
+  }
+  async function receive({ id, store, family }, b2) {
+    const students = (Array.isArray(b2.students) ? b2.students : []).slice(0, 12).filter((s) => s && typeof s === "object" && s.ext && s.name).map((s) => ({ ext: text3(s.ext, 40), name: text3(s.name, 80), class: text3(s.class, 80), school: text3(s.school, 120), data: tidy(s.data) }));
+    await store.tx(async (t) => {
+      await enroll(t, id, students);
+      for (const s of students) {
+        const st2 = await t.get("SELECT id, data FROM students WHERE family=:fam AND account=? AND ext=?", id, s.ext), old = st2.data ? JSON.parse(st2.data) : null;
+        await record(t, st2.id, old, { ...old, ...s.data });
+      }
+      const status = ["ok", "error", "reconnect"].includes(b2.status) ? b2.status : "ok";
+      await t.run("UPDATE school_accounts SET status=?, message=?, last_sync=COALESCE(?,last_sync) WHERE family=:fam AND id=?", status, status === "ok" ? null : text3(b2.message, 300), status === "ok" ? Date.now() : null, id);
+    });
+    await notify(family, "school");
+    return {};
+  }
+  const unpair = async ({ id, store, family }) => {
+    await store.run("DELETE FROM school_accounts WHERE family=:fam AND id=?", id);
+    await notify(family, "school");
+    return {};
   };
   async function snapshot(store) {
     const marks = await store.all("SELECT student, hw, done FROM homework_done WHERE family=:fam");
@@ -30855,10 +30939,20 @@ function schoolService(base, notify, extra = {}, defer = () => {
       lastSync: accounts.reduce((m2, a2) => Math.max(m2, a2.last_sync || 0), 0) || null
     };
   }
-  return { connect: connect2, answer, sync: sync2, refresh, tick, every: EVERY, snapshot, idle: () => {
+  return { pair, claim, relay, receive, unpair, connect: connect2, answer, sync: sync2, refresh, tick, every: EVERY, snapshot, idle: () => {
     closing = true;
     return Promise.allSettled([...busy.values()]);
   } };
+}
+var text3 = (v2, max2) => v2 == null ? "" : String(v2).slice(0, max2);
+var NEED = { grades: ["date"], homework: ["due"], lessons: ["start", "end"], absences: ["date"], periods: ["id"], averages: ["subject"], overall: ["period"] };
+function tidy(d4) {
+  const out = {};
+  if (!d4 || typeof d4 !== "object") return out;
+  for (const [k2, need] of Object.entries(NEED)) if (Array.isArray(d4[k2])) out[k2] = d4[k2].slice(0, 2e3).filter((x2) => x2 && typeof x2 === "object" && need.every((n3) => typeof x2[n3] === "string")).map((x2) => Object.fromEntries(Object.entries(x2).slice(0, 30).filter(([, v2]) => v2 === null || ["string", "boolean"].includes(typeof v2) || Number.isFinite(v2)).map(([n3, v2]) => [n3, typeof v2 === "string" ? v2.slice(0, 5e3) : v2])));
+  if (typeof d4.current === "string") out.current = d4.current.slice(0, 40);
+  if (Array.isArray(d4.missing)) out.missing = d4.missing.slice(0, 8).map((x2) => text3(x2, 40));
+  return out;
 }
 function changes(old, now2) {
   const out = [], fresh = (k2) => {
@@ -31102,9 +31196,9 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     }
     return Buffer2.concat(chunks);
   }
-  const json2 = async (req2) => {
+  const json2 = async (req2, max2) => {
     try {
-      const v2 = JSON.parse((await body(req2)).toString() || "{}");
+      const v2 = JSON.parse((await body(req2, max2)).toString() || "{}");
       if (v2 && typeof v2 === "object" && !Array.isArray(v2)) return v2;
     } catch (e) {
       if (e instanceof Refus) throw e;
@@ -31227,6 +31321,26 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     "POST /api/logout": async (req2) => {
       await endSession(base, req2);
       return online ? {} : Response.json({}, { headers: { "Set-Cookie": cookie("") } });
+    },
+    // Relais de la maison : relié une fois par un code, puis reconnu par sa clé.
+    "POST /api/relais/lier": async (req2, ip) => {
+      const k2 = `ip:${ip}`;
+      await guard([k2]);
+      const r2 = await school.claim((await json2(req2)).code);
+      if (!r2) {
+        await limiter2.count(k2);
+        throw new Refus(400, "Ce code n’est pas valable ou a expiré. Créez-en un nouveau dans HOMI.");
+      }
+      return r2;
+    },
+    "POST /api/relais/envoi": async (req2) => {
+      const r2 = await school.relay(req2.headers.get("x-relais"));
+      if (!r2) throw new Refus(401, "Ce relais n’est plus relié à HOMI.");
+      return school.receive(r2, await json2(req2, 4e6));
+    },
+    "POST /api/relais/oublier": async (req2) => {
+      const r2 = await school.relay(req2.headers.get("x-relais"));
+      return r2 ? school.unpair(r2) : {};
     },
     // Appelé toutes les quinze minutes par la base Supabase.
     "POST /api/tick": async (req2) => {
@@ -31417,6 +31531,7 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
       } else throw new Refus(400, "Service scolaire inconnu.");
       return school.connect(store, me2.id, b2.provider, secret, label, b2.account || void 0);
     }],
+    ["POST", /^\/api\/school\/relais$/, ({ me: me2, store }) => school.pair(store, me2.id)],
     ["POST", /^\/api\/school\/answer$/, async ({ me: me2, store, notify: notify2 }, req2) => {
       const b2 = await json2(req2);
       return school.answer(store, me2.id, String(b2.flow), b2.answer);

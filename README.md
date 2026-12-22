@@ -58,3 +58,9 @@ Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscri
 ## Licence
 
 Pronote passe par Pawnote (`@blockshub/pawnote-lts`), sous GPL-3.0 : si vous distribuez HOMI, son code doit l'être sous la même licence.
+
+## HOMI Relais (École Directe en ligne)
+
+École Directe refuse les demandes des serveurs hébergés. Un ordinateur de la famille lit donc les notes et les envoie à HOMI :
+double-cliquer sur `relais/HOMI Relais.cmd` (ou `npm run relais`), entrer le code créé dans HOMI (École, École Directe), puis les codes École Directe.
+Ils restent sur cet ordinateur, protégés par la session Windows (`data/relais.coffre`).
