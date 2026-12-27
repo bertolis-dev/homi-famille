@@ -1,9 +1,10 @@
 import { html, useState } from '../../vendor/preact.js';
-import { S, of, member, deadlines, rel, cap, fmt, mc, act, api, openFile, quick } from '../store.js';
+import { S, of, member, deadlines, rel, cap, fmt, mc, act, api, openDialog, closeDialog, openFile, quick } from '../store.js';
 import { Land } from '../dessins.js';
 import { Seg, Head, Add, Empty, Panel, Icon, Who, addBin, addItem, editItem, canEdit, useTab } from '../ui.js';
 import { today, addDays, holidays } from '../dates.js';
-import { binName, isBin, nextBin } from '../poubelles.js';
+import { CALENDARS, missing } from '../collectes.js';
+import { binColor, binName, isBin, isOfficial, nextBin } from '../poubelles.js';
 const when = (l, d) => d && html`<span class=${d < today() ? 'bad' : 'soft'}>${l} ${fmt.full(d)}</span>`;
 const TABS = {
   echeances: { t: 'Échéances' },
@@ -25,10 +26,18 @@ function Emergency() {
     <div class="row wrap"><button class="btn" onClick=${() => print()}><${Icon} n="paper" />Imprimer cette fiche</button></div></div>`;
 }
 const EVERY = { weekly: 'toutes les semaines', biweekly: 'une semaine sur deux', monthly: 'tous les mois' };
+function Calendars() {
+  const [busy, setBusy] = useState(false);
+  const run = async (c) => { setBusy(true); const ok = await act(async () => { for (const x of missing(c, S.items)) await api('POST', 'items/event', x); }, 'Le calendrier est dans HOMI.'); setBusy(false); if (ok) closeDialog(); };
+  return html`<div class="stack">${CALENDARS.map((c) => { const n = missing(c, S.items); return html`<div key=${c.town + c.year} class="stack"><div><h3>${c.town}, ${c.year}</h3><p class="small soft"><a href=${c.url} target="_blank" rel="noopener">Calendrier officiel ${c.from}</a></p></div>
+    <ul class="list">${c.items.map((i) => html`<li key=${i.title + i.date}><div class="grow"><b class="sort ${binColor(i)}">${binName(i)}</b><div class="small soft">${cap(fmt.long(i.date))}${EVERY[i.repeat] ? `, puis ${EVERY[i.repeat]}` : ', une seule fois'}</div></div></li>`)}</ul>
+    ${n.length ? html`<button class="btn main" disabled=${busy} onClick=${() => run(c)}>${busy ? 'Import en cours…' : 'Importer ces collectes'}</button>` : html`<p class="ok">Ce calendrier est déjà dans HOMI.</p>`}</div>`; })}<p class="small soft">Votre commune n’y est pas ? Ajoutez chaque collecte à la main.</p></div>`;
+}
+const importBins = () => openDialog('Importer un calendrier', Calendars);
 function Bins() {
   const t = today(), l = of('event').filter(isBin).map((i) => ({ i, d: nextBin(i, t) })).sort((a, b) => ((a.d || '9') < (b.d || '9') ? -1 : 1));
-  if (!l.length) return html`<section class="panel"><${Empty} icon="trash" title="Quand passent les poubelles ?" action=${html`<${Add} onClick=${addBin}>Ajouter une collecte<//>`}>Notez chaque collecte une fois : HOMI l’inscrit dans l’agenda et vous prévient la veille. S’il y a deux passages par semaine, ajoutez-en deux.<//></section>`;
-  return html`<${Panel} title="Prochains passages"><ul class="list">${l.map(({ i, d }) => { const off = d && holidays(+d.slice(0, 4))[d]; return html`<li key=${i.id}><button class="open" onClick=${() => editItem(i)}><b>${binName(i)}</b><div class="small soft">${[d ? cap(fmt.long(d)) : 'Terminé', EVERY[i.repeat]].filter(Boolean).join(', ')}</div>${i.note && html`<div class="small soft pre">${i.note}</div>`}${off && html`<div class="small bad">Jour férié (${off}) : vérifiez si la collecte est décalée.</div>`}</button><span class="row wrap">${(i.members || []).map((m) => html`<${Who} key=${m} id=${m} />`)}</span>${d && html`<span class="tag ${d <= addDays(t, 1) ? 'sun' : ''}">${cap(rel(d))}</span>`}</li>`; })}</ul><//>`;
+  if (!l.length) return html`<section class="panel"><${Empty} icon="trash" title="Quand passent les poubelles ?" action=${html`<${Add} onClick=${addBin}>Ajouter une collecte<//><button class="btn" onClick=${importBins}>Importer un calendrier</button>`}>Notez chaque collecte une fois : HOMI l’inscrit dans l’agenda et vous prévient la veille. S’il y a deux passages par semaine, ajoutez-en deux.<//></section>`;
+  return html`<${Panel} title="Prochains passages" action=${html`<button class="link" onClick=${importBins}>Importer un calendrier</button>`}><ul class="list">${l.map(({ i, d }) => { const off = d && !isOfficial(i) && holidays(+d.slice(0, 4))[d]; return html`<li key=${i.id}><button class="open" onClick=${() => editItem(i)}><b class="sort ${binColor(i)}">${binName(i)}</b><div class="small soft">${[d ? cap(fmt.long(d)) : 'Terminé', EVERY[i.repeat]].filter(Boolean).join(', ')}</div>${i.note && html`<div class="small soft pre">${i.note}</div>`}${off && html`<div class="small bad">Jour férié (${off}) : vérifiez si la collecte est décalée.</div>`}</button><span class="row wrap">${(i.members || []).map((m) => html`<${Who} key=${m} id=${m} />`)}</span>${d && html`<span class="tag ${d <= addDays(t, 1) ? 'sun' : ''}">${cap(rel(d))}</span>`}</li>`; })}</ul><//>`;
 }
 export function House({ id }) {
   const [saved, setSaved] = useTab('maison', 'echeances'), tab = TABS[id] ? id : saved, setTab = (k) => { setSaved(k); if (id) location.hash = '#/maison'; }, T = TABS[tab] || TABS.echeances, items = T.kind ? of(T.kind) : [];

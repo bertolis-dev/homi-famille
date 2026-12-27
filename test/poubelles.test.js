@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { start, client, sqlite, pglite, fam } from './outils.js';
-import { BIN, binFields, binName, binsOn, isBin, nextBin } from '../public/js/poubelles.js';
+import { CALENDARS, missing } from '../public/js/collectes.js';
+import { addDays } from '../public/js/dates.js';
+import { BIN, binColor, binFields, binName, binsOn, isBin, isOfficial, nextBin } from '../public/js/poubelles.js';
 import { calendar } from '../server/ics.js';
 const bin = (x) => ({ kind: 'event', title: 'Poubelles : Verre', date: '2026-12-01', repeat: 'biweekly', ...x });
 
@@ -21,3 +23,12 @@ for (const [where, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test
   }
 });
 test('Agenda du téléphone', () => { const c = calendar('Test', [{ ...bin(), id: 'x' }], []); assert.match(c, /SUMMARY:Poubelles : Verre/); assert.match(c, /RRULE:FREQ=WEEKLY;INTERVAL=2/); });
+test('Saint-Cyr-sur-Morin 2027 : mêmes dates que le calendrier officiel, sans doublon', async (t) => {
+  const [cal] = CALENDARS, { base } = await start(t, pglite), mum = client(base); await mum('POST', 'setup', fam);
+  const days = (what) => { const out = []; for (let d = '2027-01-01'; d <= '2027-12-31'; d = addDays(d, 1)) out.push(...binsOn(cal.items.map((i) => ({ ...i, kind: 'event' })), d).filter((i) => binName(i) === what).map(() => d)); return out; };
+  assert.deepEqual(days('Emballages'), ['01-08', '01-15', '01-29', '02-12', '02-26', '03-12', '03-26', '04-09', '04-23', '05-07', '05-21', '06-04', '06-18', '07-02', '07-16', '07-30', '08-13', '08-27', '09-10', '09-24', '10-08', '10-22', '11-05', '11-19', '12-03', '12-17', '12-31'].map((d) => `2027-${d}`));
+  const om = days('Ordures ménagères'), dv = days('Déchets verts'); assert.deepEqual([om.length, om[0], om.at(-1)], [52, '2027-01-06', '2027-12-29']); assert.deepEqual([dv.length, dv[0], dv.at(-1)], [35, '2027-04-01', '2027-11-25']);
+  const items = async () => (await mum('GET', 'items')).j; assert.equal(missing(cal, await items()).length, 4);
+  for (const x of cal.items) { const r = await mum('POST', 'items/event', x); assert.equal(r.s, 200, JSON.stringify(r.j)); assert.ok(isOfficial(r.j)); assert.match(binColor(r.j), /^b\d$/); }
+  assert.deepEqual(missing(cal, await items()), []);
+});

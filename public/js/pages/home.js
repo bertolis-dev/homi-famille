@@ -2,7 +2,7 @@ import { html, useState, useEffect } from '../../vendor/preact.js';
 import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, api, quick, nextBirthday } from '../store.js';
 import { Icon, Who, Face, Empty, Panel, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';
-import { binName, binsOn, isBin } from '../poubelles.js';
+import { binColor, binName, binsOn, isBin, isOfficial } from '../poubelles.js';
 import { RoutineList } from './tasks.js';
 import { Ridge, phase } from '../scene.js';
 import { PartyBanner } from '../fete.js';
@@ -32,7 +32,7 @@ function Day({ day }) {
   const all = lanes.flatMap((l) => l.blocks), H0 = Math.min(8, ...all.map((b) => Math.floor(mins(b.a) / 60))), H1 = Math.min(24, Math.max(20, ...all.map((b) => Math.ceil(mins(b.z) / 60)))), SPAN = (H1 - H0) * 60;
   const pos = ((now.getHours() * 60 + now.getMinutes() - H0 * 60) / SPAN) * 100;
   const free = lanes.every((l) => !l.blocks.length);
-  return html`${whole.length > 0 && html`<div class="row wrap" style="margin-bottom:12px">${whole.map((e) => html`<button key=${e.id} class="ev ${mc(e.members?.length === 1 ? e.members[0] : '')}" style="width:auto;padding:9px 13px" onClick=${() => openBlock({ item: e })}>${e.title}${e.last && !e.first ? ' (dernier jour)' : ''}${e.members?.length ? html`<small> · ${S.members.filter((m) => e.members.includes(m.id)).map((m) => m.name).join(', ')}</small>` : ''}</button>`)}</div>`}
+  return html`${whole.length > 0 && html`<div class="row wrap" style="margin-bottom:12px">${whole.map((e) => html`<button key=${e.id} class="ev ${isBin(e) ? `bin ${binColor(e)}` : mc(e.members?.length === 1 ? e.members[0] : '')}" style="width:auto;padding:9px 13px" onClick=${() => openBlock({ item: e })}>${e.title}${e.last && !e.first ? ' (dernier jour)' : ''}${e.members?.length ? html`<small> · ${S.members.filter((m) => e.members.includes(m.id)).map((m) => m.name).join(', ')}</small>` : ''}</button>`)}</div>`}
     <div class="lanes" style=${`--n:${H1 - H0}`}><span /><div class="hours" aria-hidden="true">${Array.from({ length: H1 - H0 }, (_, i) => html`<span key=${i}>${H0 + i} h</span>`)}</div>
       ${lanes.map(({ m, blocks }) => { const rs = rows(blocks), n = rs[0]?.of || 1; return html`<div key=${m.id} class="lane-name">${m.id !== '*' && html`<${Face} m=${m} />`}<span>${m.name}</span></div><div key=${`${m.id}b`} class="lane ${mc(m.id)}" style=${`height:${n > 1 ? n * 38 + 6 : 48}px`}>${rs.map((b) => {
         const a = Math.max(0, Math.min(SPAN - 30, mins(b.a) - H0 * 60)), z = Math.max(a + 30, Math.min(SPAN, mins(b.z) - H0 * 60));
@@ -45,8 +45,8 @@ function Day({ day }) {
 }
 // La veille d'une collecte, pour sortir le bac à temps.
 function BinsTomorrow() {
-  const d = addDays(today(), 1), l = binsOn(S.items, d), off = holidays(+d.slice(0, 4))[d], who = [...new Set(l.flatMap((i) => i.members || []))];
-  return l.length ? html`<section class="panel" aria-label="Poubelles" style="margin-bottom:18px"><div class="row"><${Icon} n="trash" /><a class="grow" href="#/maison/poubelles" style="color:inherit;text-decoration:none"><b>Poubelles à sortir ce soir : ${l.map(binName).join(', ')}</b><div class="small ${off ? 'bad' : 'soft'}">${off ? `Demain est férié (${off}) : vérifiez si la collecte est décalée.` : 'La collecte passe demain.'}</div></a>${who.map((m) => html`<${Who} key=${m} id=${m} />`)}</div></section>` : null;
+  const d = addDays(today(), 1), l = binsOn(S.items, d), off = l.some((i) => !isOfficial(i)) && holidays(+d.slice(0, 4))[d], who = [...new Set(l.flatMap((i) => i.members || []))];
+  return l.length ? html`<section class="panel" aria-label="Poubelles" style="margin-bottom:18px"><div class="row"><${Icon} n="trash" /><a class="grow" href="#/maison/poubelles" style="color:inherit;text-decoration:none"><b>Poubelles à sortir ce soir</b><div class="row wrap">${l.map((i) => html`<span key=${i.id} class="sort ${binColor(i)}">${binName(i)}</span>`)}</div><div class="small ${off ? 'bad' : 'soft'}">${off ? `Demain est férié (${off}) : vérifiez si la collecte est décalée.` : 'La collecte passe demain.'}</div></a>${who.map((m) => html`<${Who} key=${m} id=${m} />`)}</div></section>` : null;
 }
 export function Home() {
   const [shift, setShift] = useState(0), t = today(), day = addDays(t, shift);

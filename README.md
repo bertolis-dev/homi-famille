@@ -50,7 +50,7 @@ Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscri
 
 ## Poubelles
 
-Maison, Poubelles : chaque collecte est un événement répété, reconnu à son titre « Poubelles : … » (`public/js/poubelles.js`). Elle suit donc l'agenda, y compris celui du téléphone, et l'accueil prévient la veille. Dans l'agenda, le filtre « Poubelles » n'affiche qu'elles. Les jours fériés sont signalés, mais HOMI ne décale pas la collecte : la règle dépend de la commune.
+Maison, Poubelles : chaque collecte est un événement répété, reconnu à son titre « Poubelles : … » (`public/js/poubelles.js`). Elle suit donc l'agenda, y compris celui du téléphone, et l'accueil prévient la veille. Dans l'agenda, le filtre « Poubelles » n'affiche qu'elles. Les jours fériés sont signalés, mais HOMI ne décale pas la collecte : la règle dépend de la commune. Chaque type de déchets a sa couleur (`.b0` à `.b6`). Les calendriers officiels à importer en un geste sont dans `public/js/collectes.js`, à compléter chaque année.
 
 ## Version
 
