@@ -1,8 +1,10 @@
 // Carnet d'adresses de la famille : on cherche, on appelle, et chacun a sa fiche.
-import { html, useState } from '../../vendor/preact.js';
-import { S, of, act, api, quick, toast } from '../store.js';
+import { html, useEffect, useState } from '../../vendor/preact.js';
+import { S, of, act, api, quick, toast, openDialog, closeDialog } from '../store.js';
 import { Seg, Head, Add, Empty, Panel, Icon, Who, addItem, editItem, useTab } from '../ui.js';
 import { flat } from '../courses.js';
+import { fromLink } from '../fiches.js';
+import { KINDS } from '../schema.js';
 const num = (n) => n.replace(/[^\d+]/g, ''), first = (a, b) => !!b.favorite - !!a.favorite || a.title.localeCompare(b.title, 'fr');
 const Badge = ({ c }) => { const w = c.title.replace(/^(dr|docteur|m\.|mme|mlle)\s+/i, '').split(/[\s-]+/).filter(Boolean), k = [...c.title].reduce((a, x) => a + x.codePointAt(0), 0) % 6; return html`<span class=${`face m${k}`} aria-hidden="true">${((w[0] || c.title)[0] + (w[1]?.[0] || '')).toUpperCase()}</span>`; };
 const Call = ({ c: x }) => html`<a class="btn callme" href=${`tel:${num(x.phone)}`} aria-label=${`Appeler ${x.title}`}><${Icon} n="call" /><span class="num">${x.phone}</span></a>`;
@@ -25,7 +27,16 @@ function Card({ c }) {
       ${rows.length ? html`<dl class="facts">${rows.map(([k, v]) => html`<div key=${k}><dt class="small soft">${k}</dt><dd>${v}</dd></div>`)}</dl>` : html`<${Empty}>Complétez la fiche avec un numéro ou une adresse.<//>`}
       <div class="row wrap"><button class="btn main" onClick=${() => editItem(c, (r) => { if (r === null) location.hash = '#/contacts'; })}>Modifier</button><button class="btn" aria-pressed=${String(!!c.favorite)} onClick=${() => quick(c, { favorite: !c.favorite }, (v) => api('PATCH', `items/${c.id}`, v))}><${Icon} n="star" />${c.favorite ? 'Retirer des favoris' : 'Mettre en favori'}</button><button class="btn" onClick=${() => share(c)}>Partager</button></div></section></div>`;
 }
+// Fiches préparées à l'avance : on les relit en entier, puis on les ajoute d'un seul appui.
+const has = (x) => of('contact').some((c) => flat(c.title) === flat(x.title));
+function Prepared({ list }) {
+  const [busy, setBusy] = useState(false), todo = list.filter((x) => !has(x));
+  const save = async () => { setBusy(true); const ok = await act(async () => { for (const x of todo) await api('POST', 'items/contact', x); }, todo.length > 1 ? 'Les contacts sont ajoutés.' : 'Le contact est ajouté.'); setBusy(false); if (ok) closeDialog(); };
+  return html`<div class="stack">${list.map((x, i) => html`<div key=${i}><h3>${x.title}</h3>${has(x) ? html`<p class="small ok">Déjà dans vos contacts.</p>` : html`<dl class="facts">${KINDS.contact.fields.filter((f) => x[f.key] && f.key !== 'title').map((f) => html`<div key=${f.key}><dt class="small soft">${f.label}</dt><dd class="pre">${x[f.key] === true ? 'Oui' : x[f.key]}</dd></div>`)}</dl>`}</div>`)}
+    ${todo.length > 0 && html`<p class="small soft">N’ajoutez ces fiches que si vous savez qui vous a envoyé le lien.</p><button class="btn main" disabled=${busy} onClick=${save}>${todo.length > 1 ? `Ajouter ces ${todo.length} contacts` : 'Ajouter ce contact'}</button>`}</div>`;
+}
 export function Contacts({ id }) {
+  useEffect(() => { if (!location.hash.startsWith('#/contacts/nouveaux')) return; const list = fromLink(location.hash); history.replaceState(null, '', '#/contacts'); if (list.length) openDialog('Contacts à ajouter', () => html`<${Prepared} list=${list} />`); else toast('Ce lien de contact n’est pas valide.'); }, [location.hash]);
   const [q, setQ] = useState(''), [type, setType] = useTab('contacts', ''), all = of('contact').sort(first), c = id && all.find((x) => x.id === id);
   if (c) return html`<${Card} c=${c} />`;
   if (!all.length) return html`<${Head} title="Contacts" /><section class="panel"><${Empty} icon="contacts" title="Les bons numéros, pour toute la famille" action=${html`<${Add} onClick=${() => create()}>Créer un contact<//>`}>Médecin, école, plombier, voisins : une fiche par personne avec son métier, son numéro et son adresse.<//></section>`;
