@@ -54,7 +54,7 @@ Maison, Poubelles : chaque collecte est un événement répété, reconnu à son
 
 ## Version
 
-Le numéro affiché à côté du titre est dans `public/js/version.js`. L'augmenter à chaque modification, avec `package.json` et `package-lock.json`.
+Le numéro affiché à côté du titre est dans `public/js/version.js`. Ajouter 1 à chaque modification (1.0001, 1.0002…) ; `package.json` et `package-lock.json` suivent sous la forme 1.0.1, 1.0.2.
 
 ## École
 
