@@ -5,7 +5,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import crypto from 'node:crypto';
 import { sealer, newId } from './crypto.js';
-import { ddl, indexes, upgrade } from './schema.js';
+import { ADDED, ddl, indexes, upgrade } from './schema.js';
 
 export function openStore(dir) {
   mkdirSync(join(dir, 'fichiers'), { recursive: true });
@@ -19,6 +19,7 @@ export function openStore(dir) {
     db.exec(`${upgrade('', newId(), Date.now()).join(';')}; COMMIT`);
   }
   db.exec([...ddl('', 'INTEGER PRIMARY KEY'), ...indexes('')].join(';'));
+  for (const [t, c, type] of ADDED) if (!has(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${type}`);
 
   // Clé de chiffrement : variable HOMI_KEY, sinon fichier local créé au premier démarrage.
   const keyFile = join(dir, 'cle-secrete.txt');

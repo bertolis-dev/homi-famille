@@ -54,7 +54,7 @@ Maison, Poubelles : chaque collecte est un événement répété, reconnu à son
 
 ## Notifications
 
-Le rappel des poubelles s'active appareil par appareil (Maison, Poubelles ou Paramètres). Le serveur l'envoie la veille à partir de 19 h, au passage du quart d'heure (`server/alerts.js`), à la personne chargée de la collecte ou à tous si personne n'est désigné. `server/push.js` chiffre le message et le signe avec une clé tirée de `HOMI_KEY` : la changer obligerait à réactiver chaque appareil. Sur iPhone et iPad, HOMI doit être installé sur l'écran d'accueil (iOS 16.4 ou plus récent).
+Deux rappels s'activent appareil par appareil (Paramètres ; Maison, Poubelles) : les poubelles, la veille à partir de 19 h, et les rendez-vous, dans l'heure qui précède, ou la veille à partir de 19 h s'ils n'ont pas d'heure. Le serveur les envoie au passage du quart d'heure (`server/alerts.js`), aux personnes concernées ou à tous si personne n'est désigné. `server/push.js` chiffre le message et le signe avec une clé tirée de `HOMI_KEY` : la changer obligerait à réactiver chaque appareil. Sur iPhone et iPad, HOMI doit être installé sur l'écran d'accueil (iOS 16.4 ou plus récent).
 
 ## Version
 

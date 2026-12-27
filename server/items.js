@@ -41,7 +41,7 @@ const canWrite = (kind) => KINDS[kind]?.write === 'all';
 const view = (r) => ({ ...JSON.parse(r.data), id: r.id, kind: r.kind, author: r.author, created: r.created });
 const mustWrite = (kind) => { if (!canWrite(kind)) throw new Refus(403, 'Cette rubrique ne se modifie pas directement.'); };
 
-export const listItems = async (store, me) => (await store.all('SELECT * FROM items WHERE family=:fam ORDER BY created')).map(view).filter((i) => canRead(me, i.kind, i));
+export const listItems = async (store, me, kind) => (await store.all(`SELECT * FROM items WHERE family=:fam${kind ? ' AND kind=?' : ''} ORDER BY created`, ...(kind ? [kind] : []))).map(view).filter((i) => canRead(me, i.kind, i));
 // Une ligne prend la confidentialité de sa liste ; un enfant ne peut ni viser ni créer une liste réservée aux parents.
 async function follow(store, me, kind, data) {
   if (kind === 'entry') { const l = await store.get(`SELECT data FROM items WHERE family=:fam AND kind='list' AND id=?`, data.list), d = l && JSON.parse(l.data); if (!d || (d.private && !isParent(me))) throw new Refus(404, 'Cette liste n’existe plus.'); if (d.private) data.private = true; else delete data.private; }

@@ -13,9 +13,11 @@ export const TABLES = {
   cache: 'key TEXT PRIMARY KEY, value TEXT, at BIGINT',
   tries: 'k TEXT PRIMARY KEY, n BIGINT, until BIGINT',
   flows: `id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, until BIGINT NOT NULL, ${F}`,
-  alerts: `id TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES @members(id) ON DELETE CASCADE, session TEXT NOT NULL REFERENCES @sessions(hash) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, sent TEXT, ${F}`,
+  alerts: `id TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES @members(id) ON DELETE CASCADE, session TEXT NOT NULL REFERENCES @sessions(hash) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, sent TEXT, bins BIGINT NOT NULL DEFAULT 1, agenda BIGINT NOT NULL DEFAULT 0, done TEXT, ${F}`,
   rev: `what TEXT NOT NULL, n BIGINT NOT NULL, ${F}, PRIMARY KEY(family, what)`,
 };
+// Colonnes venues après la première publication des rappels (1.0005).
+export const ADDED = [['alerts', 'bins', 'BIGINT NOT NULL DEFAULT 1'], ['alerts', 'agenda', 'BIGINT NOT NULL DEFAULT 0'], ['alerts', 'done', 'TEXT']];
 export const OWNED = Object.keys(TABLES).filter((t) => TABLES[t].includes(F));
 export const ddl = (prefix, serial) => Object.entries(TABLES).map(([t, cols]) => `CREATE TABLE IF NOT EXISTS ${prefix}${t}(${cols.replace('@SERIAL', serial).replace(/@/g, prefix)})`);
 export const indexes = (prefix) => ['members', 'items', 'files', 'school_accounts', 'students', 'homework_done', 'news'].map((t) => `CREATE INDEX IF NOT EXISTS ${t}_family ON ${prefix}${t}(family)`);

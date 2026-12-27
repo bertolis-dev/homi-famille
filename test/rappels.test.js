@@ -44,3 +44,25 @@ test('Une base en ligne déjà installée reçoit la table des rappels', async (
   await openPg(d, 'cle'); await db.exec(`DROP TABLE homi.alerts; UPDATE homi.version SET n=2; INSERT INTO homi.families(id,name) VALUES('f','D')`);
   const s = await openPg(d, 'cle'); assert.deepEqual(await s.all('SELECT * FROM alerts'), []); assert.equal((await s.get('SELECT name FROM families')).name, 'D'); await db.close();
 });
+test('Une base de la 1.0005 garde ses appareils et reçoit le choix des rappels', async () => {
+  const { PGlite } = await import('@electric-sql/pglite'), { openPg } = await import('../server/pg.js'), db = new PGlite(), wrap = (c) => ({ query: async (q, a) => (await c.query(q, a)).rows }), d = { ...wrap(db), begin: (fn) => db.transaction((x) => fn(wrap(x))) };
+  await openPg(d, 'cle'); await db.exec(`ALTER TABLE homi.alerts DROP COLUMN bins, DROP COLUMN agenda, DROP COLUMN done; UPDATE homi.version SET n=3; INSERT INTO homi.families(id,name) VALUES('f','D'); INSERT INTO homi.members(id,name,role,color,family) VALUES('m','A','parent',0,'f'); INSERT INTO homi.sessions VALUES('h','m',1); INSERT INTO homi.alerts(id,member,session,endpoint,p256dh,auth,family) VALUES('a','m','h','e','p','x','f')`);
+  const s = await openPg(d, 'cle'), r = await s.get('SELECT * FROM alerts'); assert.equal(Number(r.bins), 1); assert.equal(Number(r.agenda), 0); await db.close();
+});
+for (const [name, make] of [['ordinateur', sqlite], ['en ligne', pglite]]) test(`Rappel des rendez-vous : ${name}`, async (t) => {
+  const real = clock.now, at = (h, m) => { clock.now = () => { const d = real(); d.setHours(h, m, 0, 0); return d; }; }; t.after(() => { clock.now = real; });
+  const sent = []; let status = 201;
+  const { app, base } = await start(t, make, { push: async (url) => { sent.push(url.split('/').pop()); return new Response(null, { status }); } }), a = client(base), z = client(base), took = () => sent.splice(0).sort();
+  await a('POST', 'setup', fam); at(12, 0); await a('POST', 'members', { name: 'Zoé', role: 'enfant', birth: '2012-01-01', login: 'zoe', password: 'motdepasse-zoe' }); await z('POST', 'login', { login: 'zoe', password: 'motdepasse-zoe' });
+  const me = (await a('GET', 'state')).j.me.id, A = phone('ana'), Z = phone('zoe'), add = async (title, more) => (await a('POST', 'items/event', { title, type: 'Autre', date: today(), repeat: 'none', ...more })).j;
+  await a('POST', 'rappels', { ...A, bins: false, agenda: true }); await z('POST', 'rappels', Z);
+  const rdv = await add('Dentiste', { time: '14:30', members: [me] }); await add('Poubelles : Verre', { time: '14:30' });
+  at(13, 29); await app.alerts.tick(); assert.deepEqual(took(), [], 'pas plus d’une heure avant');
+  at(13, 45); status = 500; await app.alerts.tick(); assert.deepEqual(took(), ['ana']); status = 201;
+  await Promise.all([app.alerts.tick(), app.alerts.tick()]); assert.deepEqual(took(), ['ana'], 'nouvel essai, une seule fois'); await a('POST', 'rappels', A); await app.alerts.tick(); assert.deepEqual(took(), [], 'réglage et envois gardés');
+  assert.equal((await a('PATCH', `items/${rdv.id}`, { ...rdv, time: '16:00' })).s, 200); at(15, 5); await app.alerts.tick(); assert.deepEqual(took(), ['ana'], 'rendez-vous déplacé');
+  at(16, 0); await app.alerts.tick(); assert.deepEqual(took(), [], 'plus rien une fois commencé');
+  await z('POST', 'rappels', { ...Z, bins: false, agenda: true }); const day = addDays(today(), 1); await add('Anniversaire', { date: day }); await add('Minuit', { date: day, time: '00:10' });
+  at(18, 50); await app.alerts.tick(); assert.deepEqual(took(), []); at(19, 0); await app.alerts.tick(); assert.deepEqual(took(), ['ana', 'zoe'], 'sans heure : la veille, à tous');
+  at(23, 20); await app.alerts.tick(); assert.deepEqual(took(), ['ana', 'zoe'], 'juste après minuit');
+});
