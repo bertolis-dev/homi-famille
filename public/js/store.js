@@ -15,7 +15,7 @@ export async function send(method, path, body, raw) {
   if (r.ok) return r;
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !['login', 'recover'].includes(path)) { session(null); if (S.me) { S.me = null; loadState(); } }
-  throw new Error(j.error || 'Une erreur est survenue.');
+  throw Object.assign(new Error(j.error || 'Une erreur est survenue.'), { status: r.status });
 }
 export async function api(...a) {
   const j = await (await send(...a)).json().catch(() => ({}));

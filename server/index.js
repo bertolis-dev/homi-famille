@@ -42,7 +42,7 @@ export function createApp(dir, options) {
       res.end(data);
     } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Introuvable'); }
   }
-  const timer = setInterval(() => api.school.tick().catch((e) => console.error('[école]', e.message)), api.school.every); timer.unref();
+  const timer = setInterval(() => { api.school.tick().catch((e) => console.error('[école]', e.message)); api.alerts.tick().catch((e) => console.error('[rappels]', e.message)); }, api.school.every); timer.unref();
   return { store, ...api, server: http.createServer(handle), close() { clearInterval(timer); store.close(); } };
 }
 

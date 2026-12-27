@@ -13,6 +13,7 @@ export const TABLES = {
   cache: 'key TEXT PRIMARY KEY, value TEXT, at BIGINT',
   tries: 'k TEXT PRIMARY KEY, n BIGINT, until BIGINT',
   flows: `id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, until BIGINT NOT NULL, ${F}`,
+  alerts: `id TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES @members(id) ON DELETE CASCADE, session TEXT NOT NULL REFERENCES @sessions(hash) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, sent TEXT, ${F}`,
   rev: `what TEXT NOT NULL, n BIGINT NOT NULL, ${F}, PRIMARY KEY(family, what)`,
 };
 export const OWNED = Object.keys(TABLES).filter((t) => TABLES[t].includes(F));
@@ -25,6 +26,6 @@ export const upgrade = (prefix, id, now, notNull) => [
   `INSERT INTO ${prefix}families(id,name,zone,created,seen) SELECT '${id}', name, zone, ${now}, ${now} FROM ${prefix}family`,
   `DROP TABLE ${prefix}rev`, `DROP TABLE ${prefix}flows`,
   `ALTER TABLE ${prefix}members ADD COLUMN recovery TEXT`,
-  ...OWNED.filter((t) => t !== 'rev' && t !== 'flows').flatMap((t) => [`ALTER TABLE ${prefix}${t} ADD COLUMN family TEXT REFERENCES ${prefix}families(id) ON DELETE CASCADE`, `UPDATE ${prefix}${t} SET family='${id}'`, ...(notNull ? [`ALTER TABLE ${prefix}${t} ALTER COLUMN family SET NOT NULL`] : [])]),
+  ...OWNED.filter((t) => !['rev', 'flows', 'alerts'].includes(t)).flatMap((t) => [`ALTER TABLE ${prefix}${t} ADD COLUMN family TEXT REFERENCES ${prefix}families(id) ON DELETE CASCADE`, `UPDATE ${prefix}${t} SET family='${id}'`, ...(notNull ? [`ALTER TABLE ${prefix}${t} ALTER COLUMN family SET NOT NULL`] : [])]),
   `DROP TABLE ${prefix}family`,
 ];

@@ -7,6 +7,7 @@ import { schoolService } from './school/sync.js';
 import { SchoolError } from './school/common.js';
 import { writeBackup, restoreBackup, FILE_TYPES } from './backup.js';
 import { scoped } from './scope.js';
+import { alertService } from './alerts.js';
 import { calendar } from './ics.js';
 import { iso, toDate, today } from '../public/js/dates.js';
 
@@ -18,12 +19,13 @@ const DAY = 864e5, MAX_MEMBERS = 20, MAX_ITEMS = 20000;
 // tout passe par `store`, la vue de sa seule famille (scope.js).
 // `online` : la session voyage dans un en-tête, pas dans un cookie. `many` : plusieurs familles sur cette installation.
 // `poll` : secondes entre deux vérifications des écrans. `room` : octets de documents par famille, `total` : pour toutes, `places` : nombre de familles.
-export function createApi(base, { providers, online = false, many = online, poll = 4, room = 0, total = 0, places = 0, defer } = {}) {
+export function createApi(base, { providers, online = false, many = online, poll = 4, room = 0, total = 0, places = 0, defer, push } = {}) {
   const limiter = auth.limiter(base);
   // Chaque changement avance un compteur : les écrans de la famille le surveillent, puis relisent selon leurs droits.
   const notify = (family, what) => base.run('INSERT INTO rev(family,what,n) VALUES(?,?,1) ON CONFLICT(family,what) DO UPDATE SET n=rev.n+1', family, what);
   const revs = async (store) => Object.fromEntries((await store.all('SELECT what, n FROM rev WHERE family=:fam')).map((r) => [r.what, r.n]));
   const school = schoolService(base, notify, providers, defer);
+  const alerts = alertService(base, push);
   const members = async (store, me) => (await store.all('SELECT id, name, role, color, birth, login FROM members WHERE family=:fam ORDER BY created')).map((m) => ({ ...m, login: me.role === 'parent' || m.id === me.id ? m.login : undefined, hasLogin: !!m.login }));
 
   async function body(req, max = 1e6) {
@@ -121,7 +123,7 @@ export function createApi(base, { providers, online = false, many = online, poll
     'POST /api/relais/envoi': async (req) => { const r = await school.relay(req.headers.get('x-relais')); if (!r) throw new Refus(401, 'Ce relais n’est plus relié à HOMI.'); return school.receive(r, await json(req, 4e6)); },
     'POST /api/relais/oublier': async (req) => { const r = await school.relay(req.headers.get('x-relais')); return r ? school.unpair(r) : {}; },
     // Appelé toutes les quinze minutes par la base Supabase.
-    'POST /api/tick': async (req) => { if (!online || !same(req.headers.get('x-tick') || '', base.sign('tick'))) throw new Refus(403, 'Demande refusée.'); await sweep(); const p = school.tick().catch(() => {}); if (defer) defer(p); else await p; return {}; },
+    'POST /api/tick': async (req) => { if (!online || !same(req.headers.get('x-tick') || '', base.sign('tick'))) throw new Refus(403, 'Demande refusée.'); await sweep(); const p = Promise.all([school.tick().catch(() => {}), alerts.tick().catch((e) => console.error('[rappels]', e.message))]); if (defer) defer(p); else await p; return {}; },
   };
   // Les enfants font tout comme les parents, sauf ce qui peut bloquer quelqu'un ou tout effacer :
   // rôle et accès des membres, retrait d'un membre, sauvegarde, suppression de la famille.
@@ -134,6 +136,10 @@ export function createApi(base, { providers, online = false, many = online, poll
 
   // Chaque route reçoit la personne, la vue de sa famille et de quoi prévenir les autres écrans.
   const routes = [
+    ['GET', /^\/api\/rappels$/, () => ({ key: alerts.key })],
+    ['POST', /^\/api\/rappels$/, async ({ me, store }, req) => alerts.add(store, me, req, await json(req))],
+    ['POST', /^\/api\/rappels\/retirer$/, async ({ me, store }, req) => alerts.remove(store, me, await json(req))],
+    ['POST', /^\/api\/rappels\/essai$/, async ({ me, store }, req) => { const k = `essai:${me.id}`; if (await limiter.over(k, 10)) throw new Refus(429, BUSY); await limiter.count(k); return alerts.trial(store, me, await json(req)); }],
     ['GET', /^\/api\/rev$/, ({ store }) => revs(store)],
     ['GET', /^\/api\/items$/, ({ me, store }) => listItems(store, me)],
     ['POST', /^\/api\/items\/(\w+)$/, async ({ me, store, notify }, req, [kind]) => { if (Number((await store.get('SELECT COUNT(*) AS n FROM items WHERE family=:fam')).n) >= MAX_ITEMS) throw new Refus(413, 'Cette famille a atteint le nombre maximal de fiches. Supprimez-en quelques-unes.'); const r = await createItem(store, me, kind, await json(req)); await notify('items'); return r; }],
@@ -285,5 +291,5 @@ export function createApi(base, { providers, online = false, many = online, poll
     r.headers.set('Cache-Control', 'no-store'); r.headers.set('X-Content-Type-Options', 'nosniff'); r.headers.set('Referrer-Policy', 'no-referrer'); r.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return r;
   }
-  return { handle, school, sweep };
+  return { handle, school, alerts, sweep };
 }

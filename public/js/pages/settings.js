@@ -5,7 +5,8 @@ import { Head, Panel, Face, Seg, Swatches } from '../ui.js';
 import { today } from '../dates.js';
 import { edit, roleName } from './family.js';
 import { install, phoneCalendar } from '../depart.js';
-export const logout = () => act(() => api('POST', 'logout')).then(loadState);
+import { Reminders, stopReminders } from '../rappels.js';
+export const logout = () => act(async () => { await stopReminders(); await api('POST', 'logout'); }).then(loadState);
 function Backup() {
   const [p, setP] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async (e) => { e.preventDefault(); setErr(''); setBusy(true); try {
@@ -33,7 +34,7 @@ export function Settings() {
     <div class="cols even first"><div class="stack"><${Panel} title="Mon profil"><div class=${`me m${m.color}`}><${Face} m=${m} /><div class="grow"><b>${m.name}</b><p class="soft">${roleName(m)}${m.birth ? `, ${ageOf(m.birth)}` : ''}</p><p class="small soft">Identifiant : ${m.login}</p></div><button class="btn" onClick=${() => edit(m)}>Modifier</button></div>
         <fieldset><legend>Ma couleur</legend><${Swatches} value=${m.color} set=${(color) => quick(m, { color }, () => api('PATCH', 'me', { color }))} /></fieldset>
         <fieldset style="margin-top:16px"><legend>Affichage sur cet appareil</legend><${Seg} label="Affichage" value=${theme} set=${(t) => { window.homiTheme.set(t); setTheme(t); }} options=${[['clair', 'Clair'], ['sombre', 'Sombre'], ['auto', 'Comme l’appareil']]} /></fieldset><//>
-      <${Panel} icon="phone" title="Sur le téléphone"><ul class="list"><${Line} title="Installer HOMI" text="Une icône sur l’écran d’accueil, sans passer par un magasin."><button class="btn" onClick=${install}>Voir comment</button><//><${Line} title="Agenda du téléphone" text="Les rendez-vous de la famille dans votre agenda habituel, avec ses rappels."><button class="btn" onClick=${phoneCalendar}>Relier</button><//></ul><//>
+      <${Panel} icon="phone" title="Sur le téléphone"><ul class="list"><${Line} title="Installer HOMI" text="Une icône sur l’écran d’accueil, sans passer par un magasin."><button class="btn" onClick=${install}>Voir comment</button><//><${Reminders} /><${Line} title="Agenda du téléphone" text="Les rendez-vous de la famille dans votre agenda habituel, avec ses rappels."><button class="btn" onClick=${phoneCalendar}>Relier</button><//></ul><//>
       <${Panel} title="Connexion"><ul class="list"><${Line} title="Mot de passe" text="Pour ouvrir HOMI sur vos appareils."><button class="btn" onClick=${() => openDialog('Changer de mot de passe', Password)}>Changer</button><//>
         <${Line} title="Code de secours" text=${S.me.recovery ? 'Il remplace un mot de passe oublié.' : 'Vous n’en avez pas encore, en cas de mot de passe oublié.'}><button class="btn" onClick=${newCode}>${S.me.recovery ? 'Renouveler' : 'Créer'}</button><//>
         <${Line} title="Cet appareil" text=${`Connecté en tant que ${m.name}.`}><button class="btn" onClick=${logout}>Se déconnecter</button><//></ul><//></div>

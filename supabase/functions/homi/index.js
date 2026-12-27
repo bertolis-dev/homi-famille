@@ -1170,9 +1170,9 @@ var require_util = __commonJS({
     util2.text.utf16.decode = function(bytes2) {
       return String.fromCharCode.apply(null, new Uint16Array(bytes2.buffer));
     };
-    util2.deflate = function(api, bytes2, raw) {
+    util2.deflate = function(api, bytes2, raw2) {
       bytes2 = util2.decode64(api.deflate(util2.encode64(bytes2)).rval);
-      if (raw) {
+      if (raw2) {
         var start3 = 2;
         var flg = bytes2.charCodeAt(1);
         if (flg & 32) {
@@ -1182,7 +1182,7 @@ var require_util = __commonJS({
       }
       return bytes2;
     };
-    util2.inflate = function(api, bytes2, raw) {
+    util2.inflate = function(api, bytes2, raw2) {
       var rval = api.inflate(util2.encode64(bytes2)).rval;
       return rval === null ? null : util2.decode64(rval);
     };
@@ -4543,36 +4543,36 @@ var require_pbkdf2 = __commonJS({
     require_md();
     require_util();
     var pkcs5 = forge.pkcs5 = forge.pkcs5 || {};
-    var crypto7;
+    var crypto8;
     if (forge.util.isNodejs && !forge.options.usePureJavaScript) {
-      crypto7 = __require("node:crypto");
+      crypto8 = __require("node:crypto");
     }
     module.exports = forge.pbkdf2 = pkcs5.pbkdf2 = function(p4, s, c4, dkLen, md, callback) {
       if (typeof md === "function") {
         callback = md;
         md = null;
       }
-      if (forge.util.isNodejs && !forge.options.usePureJavaScript && crypto7.pbkdf2 && (md === null || typeof md !== "object") && (crypto7.pbkdf2Sync.length > 4 || (!md || md === "sha1"))) {
+      if (forge.util.isNodejs && !forge.options.usePureJavaScript && crypto8.pbkdf2 && (md === null || typeof md !== "object") && (crypto8.pbkdf2Sync.length > 4 || (!md || md === "sha1"))) {
         if (typeof md !== "string") {
           md = "sha1";
         }
         p4 = Buffer2.from(p4, "binary");
         s = Buffer2.from(s, "binary");
         if (!callback) {
-          if (crypto7.pbkdf2Sync.length === 4) {
-            return crypto7.pbkdf2Sync(p4, s, c4, dkLen).toString("binary");
+          if (crypto8.pbkdf2Sync.length === 4) {
+            return crypto8.pbkdf2Sync(p4, s, c4, dkLen).toString("binary");
           }
-          return crypto7.pbkdf2Sync(p4, s, c4, dkLen, md).toString("binary");
+          return crypto8.pbkdf2Sync(p4, s, c4, dkLen, md).toString("binary");
         }
-        if (crypto7.pbkdf2Sync.length === 4) {
-          return crypto7.pbkdf2(p4, s, c4, dkLen, function(err3, key2) {
+        if (crypto8.pbkdf2Sync.length === 4) {
+          return crypto8.pbkdf2(p4, s, c4, dkLen, function(err3, key2) {
             if (err3) {
               return callback(err3);
             }
             callback(null, key2.toString("binary"));
           });
         }
-        return crypto7.pbkdf2(p4, s, c4, dkLen, md, function(err3, key2) {
+        return crypto8.pbkdf2(p4, s, c4, dkLen, md, function(err3, key2) {
           if (err3) {
             return callback(err3);
           }
@@ -5526,7 +5526,7 @@ var require_rc2 = __commonJS({
       }
       return L2;
     };
-    var createCipher = function(key2, bits, encrypt) {
+    var createCipher = function(key2, bits, encrypt2) {
       var _finish = false, _input = null, _output = null, _iv = null;
       var mixRound, mashRound;
       var i, j2, K3 = [];
@@ -5534,7 +5534,7 @@ var require_rc2 = __commonJS({
       for (i = 0; i < 64; i++) {
         K3.push(key2.getInt16Le());
       }
-      if (encrypt) {
+      if (encrypt2) {
         mixRound = function(R3) {
           for (i = 0; i < 4; i++) {
             R3[i] += K3[j2] + (R3[(i + 3) % 4] & R3[(i + 2) % 4]) + (~R3[(i + 3) % 4] & R3[(i + 1) % 4]);
@@ -5566,7 +5566,7 @@ var require_rc2 = __commonJS({
         for (i = 0; i < 4; i++) {
           var val = _input.getInt16Le();
           if (_iv !== null) {
-            if (encrypt) {
+            if (encrypt2) {
               val ^= _iv.getInt16Le();
             } else {
               _iv.putInt16Le(val);
@@ -5574,7 +5574,7 @@ var require_rc2 = __commonJS({
           }
           R3.push(val & 65535);
         }
-        j2 = encrypt ? 0 : 63;
+        j2 = encrypt2 ? 0 : 63;
         for (var ptr = 0; ptr < plan.length; ptr++) {
           for (var ctr = 0; ctr < plan[ptr][0]; ctr++) {
             plan[ptr][1](R3);
@@ -5582,7 +5582,7 @@ var require_rc2 = __commonJS({
         }
         for (i = 0; i < 4; i++) {
           if (_iv !== null) {
-            if (encrypt) {
+            if (encrypt2) {
               _iv.putInt16Le(R3[i]);
             } else {
               R3[i] ^= _iv.getInt16Le();
@@ -5644,9 +5644,9 @@ var require_rc2 = __commonJS({
          */
         finish: function(pad) {
           var rval = true;
-          if (encrypt) {
+          if (encrypt2) {
             if (pad) {
-              rval = pad(8, _input, !encrypt);
+              rval = pad(8, _input, !encrypt2);
             } else {
               var padding = _input.length() === 8 ? 8 : 8 - _input.length();
               _input.fillWithByte(padding, padding);
@@ -5656,11 +5656,11 @@ var require_rc2 = __commonJS({
             _finish = true;
             cipher.update();
           }
-          if (!encrypt) {
+          if (!encrypt2) {
             rval = _input.length() === 0;
             if (rval) {
               if (pad) {
-                rval = pad(8, _output, !encrypt);
+                rval = pad(8, _output, !encrypt2);
               } else {
                 var len = _output.length();
                 if (len > 0) {
@@ -12989,10 +12989,10 @@ var require_pkcs12 = __commonJS({
           macKeyBytes,
           md
         );
-        var mac = forge.hmac.create();
-        mac.start(md, macKey);
-        mac.update(data.value);
-        var macValue = mac.getMac();
+        var mac2 = forge.hmac.create();
+        mac2.start(md, macKey);
+        mac2.update(data.value);
+        var macValue = mac2.getMac();
         if (macValue.getBytes() !== capture.macDigest) {
           throw new Error("PKCS#12 MAC could not be verified. Invalid password?");
         }
@@ -13425,10 +13425,10 @@ var require_pkcs12 = __commonJS({
         );
         var count = options.count;
         var key2 = p12.generateKey(password2, macSalt, 3, count, 20);
-        var mac = forge.hmac.create();
-        mac.start(sha1, key2);
-        mac.update(asn1.toDer(safe).getBytes());
-        var macValue = mac.getMac();
+        var mac2 = forge.hmac.create();
+        mac2.start(sha1, key2);
+        mac2.update(asn1.toDer(safe).getBytes());
+        var macValue = mac2.getMac();
         macData = asn1.create(asn1.Class.UNIVERSAL, asn1.Type.SEQUENCE, true, [
           // mac DigestInfo
           asn1.create(asn1.Class.UNIVERSAL, asn1.Type.SEQUENCE, true, [
@@ -15699,8 +15699,8 @@ var require_aesCipherSuites = __commonJS({
     }
     function encrypt_aes_cbc_sha1(record, s) {
       var rval = false;
-      var mac = s.macFunction(s.macKey, s.sequenceNumber, record);
-      record.fragment.putBytes(mac);
+      var mac2 = s.macFunction(s.macKey, s.sequenceNumber, record);
+      record.fragment.putBytes(mac2);
       s.updateSequenceNumber();
       var iv;
       if (record.version.minor === tls2.Versions.TLS_1_0.minor) {
@@ -15760,19 +15760,19 @@ var require_aesCipherSuites = __commonJS({
       cipher.update(record.fragment);
       rval = cipher.finish(decrypt_aes_cbc_sha1_padding);
       var macLen = s.macLength;
-      var mac = forge.random.getBytesSync(macLen);
+      var mac2 = forge.random.getBytesSync(macLen);
       var len = cipher.output.length();
       if (len >= macLen) {
         record.fragment = cipher.output.getBytes(len - macLen);
-        mac = cipher.output.getBytes(macLen);
+        mac2 = cipher.output.getBytes(macLen);
       } else {
         record.fragment = cipher.output.getBytes();
       }
       record.fragment = forge.util.createBuffer(record.fragment);
       record.length = record.fragment.length();
-      var mac2 = s.macFunction(s.macKey, s.sequenceNumber, record);
+      var mac22 = s.macFunction(s.macKey, s.sequenceNumber, record);
       s.updateSequenceNumber();
-      rval = compareMacs(s.macKey, mac, mac2) && rval;
+      rval = compareMacs(s.macKey, mac2, mac22) && rval;
       return rval;
     }
     function compareMacs(key2, mac1, mac2) {
@@ -20597,8 +20597,8 @@ var onreadSafe = !agent || agent.startsWith("Node.js") || agent.startsWith("Bun"
 var node = !agent || agent.startsWith("Node.js");
 var contexts = /* @__PURE__ */ new WeakMap();
 async function Socket(options, host, port, track = noop2) {
-  const raw = options.socket ? await options.socket(options, host, port) : await connect(options, host, port, track);
-  return wrap(raw, host);
+  const raw2 = options.socket ? await options.socket(options, host, port) : await connect(options, host, port, track);
+  return wrap(raw2, host);
 }
 function secureOptions(ssl) {
   return ssl === "require" || ssl === "allow" || ssl === "prefer" ? workers ? {} : { rejectUnauthorized: false } : typeof ssl === "object" ? context3(ssl) : {};
@@ -20799,7 +20799,7 @@ function attempt(options, host, port, signal) {
   const { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = options.timers, fail = (code) => Errors.connection(code, options, host, port);
   return new Promise((resolve, reject) => {
     const timer = options.connect_timeout && setTimeout2(() => done3(true, fail("CONNECT_TIMEOUT")), options.connect_timeout * 1e3);
-    let socket = null, raw = null, settled = false;
+    let socket = null, raw2 = null, settled = false;
     session().then((x2) => done3(false, null, x2), (e) => done3(true, e));
     function done3(failed, error2, ready2) {
       if (settled)
@@ -20809,7 +20809,7 @@ function attempt(options, host, port, signal) {
       socket && signal.sockets.delete(socket);
       signal.aborted && !failed && (failed = true, error2 = fail("CONNECTION_DESTROYED"));
       if (failed) {
-        socket ? socket.destroy() : raw && raw.destroy();
+        socket ? socket.destroy() : raw2 && raw2.destroy();
         return reject(error2);
       }
       ready2.socket.onclose = () => {
@@ -20817,7 +20817,7 @@ function attempt(options, host, port, signal) {
       resolve(ready2);
     }
     async function session() {
-      socket = await Socket(options, host, port, (x2) => raw = x2);
+      socket = await Socket(options, host, port, (x2) => raw2 = x2);
       if (settled || signal.aborted)
         return socket.destroy(), done3(true, fail("CONNECTION_DESTROYED"));
       signal.sockets.add(socket);
@@ -20904,9 +20904,9 @@ async function negotiate(socket, options) {
 function cancel2(options, host, port, { pid, secret }) {
   const { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = options.timers;
   return new Promise((resolve, reject) => {
-    let socket = null, raw = null, written = false, settled = false;
+    let socket = null, raw2 = null, written = false, settled = false;
     const limit3 = options.cancel_timeout || options.connect_timeout, timer = limit3 && setTimeout2(() => done3(!written && Errors.connection("CONNECT_TIMEOUT", options, host, port)), limit3 * 1e3);
-    Socket(options, host, port, (x2) => raw = x2).then(async (x2) => {
+    Socket(options, host, port, (x2) => raw2 = x2).then(async (x2) => {
       socket = x2;
       if (settled)
         return socket.destroy();
@@ -20920,7 +20920,7 @@ function cancel2(options, host, port, { pid, secret }) {
         return;
       settled = true;
       timer && clearTimeout2(timer);
-      socket ? socket.destroy() : raw && raw.destroy();
+      socket ? socket.destroy() : raw2 && raw2.destroy();
       error2 ? reject(error2) : resolve(!!closed);
     }
   });
@@ -21909,23 +21909,23 @@ function Connection(ready2, options, events) {
     return plain4;
   }
   function DataRow(x2, start3) {
-    const item = sent[0], { query: query2 } = item, raw = query2.isRaw, from = raw !== true && !query2.untransformed ? transform.value.from : null, shape = item.shaped === item.columns ? item.reader : (item.shaped = item.columns, item.reader = query2.ownParsers && raw !== true ? Parsed(shown(item, item.columns), query2.ownParsers, events.decoder) : Rows(shown(item, item.columns))), columns3 = shape.columns, fast = raw !== true && read(shape, !!raw, text2, from), n3 = columns3.length, result = item.result;
+    const item = sent[0], { query: query2 } = item, raw2 = query2.isRaw, from = raw2 !== true && !query2.untransformed ? transform.value.from : null, shape = item.shaped === item.columns ? item.reader : (item.shaped = item.columns, item.reader = query2.ownParsers && raw2 !== true ? Parsed(shown(item, item.columns), query2.ownParsers, events.decoder) : Rows(shown(item, item.columns))), columns3 = shape.columns, fast = raw2 !== true && read(shape, !!raw2, text2, from), n3 = columns3.length, result = item.result;
     let row;
     if (fast) {
       row = fast(x2, start3 + 7);
     } else {
-      row = raw ? new Array(n3) : {};
+      row = raw2 ? new Array(n3) : {};
       let i = start3 + 7;
       for (let j2 = 0; j2 < n3; j2++) {
         const length = x2[i] << 24 | x2[i + 1] << 16 | x2[i + 2] << 8 | x2[i + 3], column3 = columns3[j2];
         i += 4;
         let value2 = null;
         if (length !== -1) {
-          value2 = raw === true ? Buffer2.from(x2.subarray(i, i + length)) : column3.decode ? column3.decode(x2, i, i + length) : column3.parser ? column3.parser(text2(x2, i, i + length)) : text2(x2, i, i + length);
+          value2 = raw2 === true ? Buffer2.from(x2.subarray(i, i + length)) : column3.decode ? column3.decode(x2, i, i + length) : column3.parser ? column3.parser(text2(x2, i, i + length)) : text2(x2, i, i + length);
           i += length;
         }
         from && (value2 = from(value2, column3));
-        raw ? row[j2] = value2 : column3.name === "__proto__" ? own2(row, column3.name, value2) : row[column3.name] = value2;
+        raw2 ? row[j2] = value2 : column3.name === "__proto__" ? own2(row, column3.name, value2) : row[column3.name] = value2;
       }
     }
     const out2 = transform.row.from && !query2.untransformed ? transform.row.from(row) : row;
@@ -24060,8 +24060,8 @@ function parseOptions(a2, b2) {
     ...Object.entries(defaults).reduce(
       (acc, [k2, d4]) => {
         const fromEnv = k2 === "ssl" && env2.PGSSLMODE || env2["PG" + k2.toUpperCase()];
-        const raw = k2 in query2 ? query2[k2] : fromEnv;
-        const value2 = k2 in o3 && o3[k2] !== void 0 ? o3[k2] : k2 in query2 || fromEnv ? raw === "disable" || raw === "false" ? false : raw : d4;
+        const raw2 = k2 in query2 ? query2[k2] : fromEnv;
+        const value2 = k2 in o3 && o3[k2] !== void 0 ? o3[k2] : k2 in query2 || fromEnv ? raw2 === "disable" || raw2 === "false" ? false : raw2 : d4;
         acc[k2] = typeof value2 === "string" && ints.includes(k2) ? +value2 : value2;
         return acc;
       },
@@ -24281,6 +24281,7 @@ var TABLES = {
   cache: "key TEXT PRIMARY KEY, value TEXT, at BIGINT",
   tries: "k TEXT PRIMARY KEY, n BIGINT, until BIGINT",
   flows: `id TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, until BIGINT NOT NULL, ${F}`,
+  alerts: `id TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES @members(id) ON DELETE CASCADE, session TEXT NOT NULL REFERENCES @sessions(hash) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, sent TEXT, ${F}`,
   rev: `what TEXT NOT NULL, n BIGINT NOT NULL, ${F}, PRIMARY KEY(family, what)`
 };
 var OWNED = Object.keys(TABLES).filter((t) => TABLES[t].includes(F));
@@ -24292,12 +24293,12 @@ var upgrade = (prefix, id, now2, notNull) => [
   `DROP TABLE ${prefix}rev`,
   `DROP TABLE ${prefix}flows`,
   `ALTER TABLE ${prefix}members ADD COLUMN recovery TEXT`,
-  ...OWNED.filter((t) => t !== "rev" && t !== "flows").flatMap((t) => [`ALTER TABLE ${prefix}${t} ADD COLUMN family TEXT REFERENCES ${prefix}families(id) ON DELETE CASCADE`, `UPDATE ${prefix}${t} SET family='${id}'`, ...notNull ? [`ALTER TABLE ${prefix}${t} ALTER COLUMN family SET NOT NULL`] : []]),
+  ...OWNED.filter((t) => !["rev", "flows", "alerts"].includes(t)).flatMap((t) => [`ALTER TABLE ${prefix}${t} ADD COLUMN family TEXT REFERENCES ${prefix}families(id) ON DELETE CASCADE`, `UPDATE ${prefix}${t} SET family='${id}'`, ...notNull ? [`ALTER TABLE ${prefix}${t} ALTER COLUMN family SET NOT NULL`] : []]),
   `DROP TABLE ${prefix}family`
 ];
 
 // server/pg.js
-var VERSION = 2;
+var VERSION = 3;
 var names = [...Object.keys(TABLES), "blobs"].join("|");
 var done2 = {};
 var translate = (sql2) => done2[sql2] ??= (() => {
@@ -24659,6 +24660,15 @@ var firstIndex = (start3, repeat, from) => {
   const gap = u2 === "d" ? diffDays(start3, from) / k2 : ((+from.slice(0, 4) - +start3.slice(0, 4)) * 12 + (+from.slice(5, 7) - +start3.slice(5, 7))) / k2;
   return Math.max(0, Math.floor(gap) - 1);
 };
+function occurrencesBetween(start3, repeat, from, to, until) {
+  if (!STEP[repeat]) return start3 >= from && start3 <= to ? [start3] : [];
+  const out = [];
+  for (let n3 = firstIndex(start3, repeat, from); ; n3++) {
+    const d4 = occurrence(start3, repeat, n3);
+    if (d4 > to || until && d4 > until) return out;
+    if (d4 >= from) out.push(d4);
+  }
+}
 function nextAfter(start3, repeat, after2) {
   if (!STEP[repeat]) return start3;
   for (let n3 = firstIndex(start3, repeat, after2); ; n3++) {
@@ -24955,14 +24965,14 @@ var EcoleDirecte = class {
   async question() {
     const r2 = await this.post("/connexion/doubleauth.awp", {}, { verbe: "get" });
     if (r2.code !== 200) throw new SchoolError("La question de sécurité d’École Directe est indisponible. Réessayez plus tard.");
-    const raw = r2.data.propositions;
-    throw new SchoolChallenge({ type: "choice", question: plain3(b64(r2.data.question)), choices: raw.map((c4) => plain3(b64(c4))) }, { raw, twofa: this.twofa, gtk: this.gtk });
+    const raw2 = r2.data.propositions;
+    throw new SchoolChallenge({ type: "choice", question: plain3(b64(r2.data.question)), choices: raw2.map((c4) => plain3(b64(c4))) }, { raw: raw2, twofa: this.twofa, gtk: this.gtk });
   }
-  async answer({ raw, twofa, gtk }, n3) {
-    if (raw[n3] === void 0) throw new SchoolError("Réponse invalide.");
+  async answer({ raw: raw2, twofa, gtk }, n3) {
+    if (raw2[n3] === void 0) throw new SchoolError("Réponse invalide.");
     this.twofa = twofa;
     this.gtk = gtk;
-    const a2 = await this.post("/connexion/doubleauth.awp", { choix: raw[n3] }, { verbe: "post" });
+    const a2 = await this.post("/connexion/doubleauth.awp", { choix: raw2[n3] }, { verbe: "post" });
     if (a2.code !== 200) throw new SchoolError("Mauvaise réponse à la question de sécurité. Recommencez la connexion.", { reconnect: true });
     this.s.cn = a2.data.cn;
     this.s.cv = a2.data.cv;
@@ -31132,6 +31142,154 @@ async function restoreBackup(base, password2, stream, { max: max2, room, alone: 
   }
 }
 
+// server/alerts.js
+init_globales();
+
+// server/push.js
+init_globales();
+import crypto7 from "node:crypto";
+var { subtle } = globalThis.crypto;
+var b642 = (b2) => Buffer2.from(b2).toString("base64url");
+var raw = (s) => Buffer2.from(String(s || ""), "base64url");
+var mac = (k2, ...d4) => {
+  const h2 = crypto7.createHmac("sha256", k2);
+  for (const x2 of d4) h2.update(x2);
+  return h2.digest();
+};
+var ONE = Buffer2.from([1]);
+var SITE = "https://bertolis-dev.github.io/homi-famille/";
+var HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)$/;
+function device(b2) {
+  let u2;
+  try {
+    u2 = new URL(b2.endpoint);
+  } catch {
+    return null;
+  }
+  if (u2.protocol !== "https:" || u2.port || u2.username || u2.password || !HOSTS.test(u2.hostname) || u2.href.length > 1e3) return null;
+  const p4 = raw(b2.p256dh), a2 = raw(b2.auth);
+  if (p4.length !== 65 || p4[0] !== 4 || a2.length !== 16) return null;
+  try {
+    const e = crypto7.createECDH("prime256v1");
+    e.generateKeys();
+    e.computeSecret(p4);
+  } catch {
+    return null;
+  }
+  return { endpoint: u2.href, p256dh: b642(p4), auth: b642(a2) };
+}
+function encrypt(text4, to, salt = crypto7.randomBytes(16), secret) {
+  const e = crypto7.createECDH("prime256v1");
+  if (secret) e.setPrivateKey(secret);
+  else e.generateKeys();
+  const mine = Buffer2.from(e.getPublicKey()), theirs = raw(to.p256dh);
+  const ikm = mac(mac(raw(to.auth), e.computeSecret(theirs)), "WebPush: info\0", theirs, mine, ONE), prk = mac(salt, ikm);
+  const c4 = crypto7.createCipheriv("aes-128-gcm", mac(prk, "Content-Encoding: aes128gcm\0", ONE).subarray(0, 16), mac(prk, "Content-Encoding: nonce\0", ONE).subarray(0, 12));
+  const size = Buffer2.alloc(5);
+  size.writeUInt32BE(4096);
+  size[4] = mine.length;
+  return Buffer2.concat([salt, size, mine, c4.update(text4), c4.update(Buffer2.from([2])), c4.final(), c4.getAuthTag()]);
+}
+function pusher(store, call2 = (...a2) => fetch(...a2)) {
+  const e = crypto7.createECDH("prime256v1"), d4 = raw(store.sign("notifications"));
+  e.setPrivateKey(d4);
+  const pub = Buffer2.from(e.getPublicKey());
+  let key2;
+  async function token(aud) {
+    key2 ??= await subtle.importKey("jwk", { kty: "EC", crv: "P-256", d: b642(d4), x: b642(pub.subarray(1, 33)), y: b642(pub.subarray(33)) }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const t = `${b642(JSON.stringify({ typ: "JWT", alg: "ES256" }))}.${b642(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1e3) + 12 * 3600, sub: SITE }))}`;
+    return `${t}.${b642(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key2, Buffer2.from(t)))}`;
+  }
+  return {
+    key: b642(pub),
+    // Rend « ok », « parti » (l'appareil n'accepte plus rien) ou « erreur » (à retenter).
+    async send(to, message, ttl = 4 * 3600) {
+      try {
+        const r2 = await call2(to.endpoint, {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(1e4),
+          body: encrypt(JSON.stringify(message), to),
+          headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: String(ttl), Urgency: "high", Authorization: `vapid t=${await token(new URL(to.endpoint).origin)}, k=${b642(pub)}` }
+        });
+        await r2.body?.cancel();
+        if (r2.ok) return "ok";
+        if (r2.status === 404 || r2.status === 410) return "parti";
+        console.error("[notifications]", r2.status);
+      } catch (x2) {
+        console.error("[notifications]", x2.name);
+      }
+      return "erreur";
+    }
+  };
+}
+
+// public/js/poubelles.js
+init_globales();
+var BIN_PRE = "Poubelles : ";
+var SORTS = ["Ordures ménagères", "Emballages", "Verre", "Papier", "Biodéchets", "Déchets verts", "Encombrants"];
+var isBin = (i) => i?.kind === "event" && !!i.title?.startsWith(BIN_PRE);
+var binName = (i) => i.title.slice(BIN_PRE.length);
+var binFields = [
+  { key: "title", label: "Quoi", type: "select", required: true, options: SORTS.map((s) => [BIN_PRE + s, s]) },
+  { key: "date", label: "Date d’un passage", type: "date", required: true, half: true },
+  { key: "repeat", label: "Répétition", type: "select", half: true, options: [["weekly", "Toutes les semaines"], ["biweekly", "Une semaine sur deux"], ["monthly", "Tous les mois, à la même date"], ["none", "Une seule fois"]] },
+  { key: "until", label: "Répéter jusqu’au (facultatif)", type: "date", when: (v2) => v2.repeat !== "none" },
+  { key: "members", label: "Qui s’en charge", type: "members" },
+  { key: "note", label: "Note (couleur du bac, heure…)", type: "long" }
+];
+var binsOn = (items, day) => items.filter((i) => isBin(i) && occurrencesBetween(i.date, i.repeat, day, day, i.until).length > 0);
+
+// server/alerts.js
+var FROM = 19;
+var TO = 22;
+var MAX = 10;
+function alertService(base, call2) {
+  const push = pusher(base, call2), drop = (id) => base.run("DELETE FROM alerts WHERE id=?", id);
+  async function add(store, me2, req2, b2) {
+    const d4 = device(b2), s = sha(tokenOf(req2));
+    if (!d4) throw new Refus(400, "Cet appareil ne permet pas les notifications.");
+    const old = await base.get("SELECT member, sent FROM alerts WHERE endpoint=?", d4.endpoint);
+    await base.run("DELETE FROM alerts WHERE endpoint=?", d4.endpoint);
+    if (Number((await store.get("SELECT COUNT(*) AS n FROM alerts WHERE family=:fam AND member=?", me2.id)).n) >= MAX) throw new Refus(400, `Pas plus de ${MAX} appareils par personne.`);
+    await store.run("INSERT INTO alerts(family,id,member,session,endpoint,p256dh,auth,sent) VALUES(:fam,?,?,?,?,?,?,?)", newId(), me2.id, s, d4.endpoint, d4.p256dh, d4.auth, old?.member === me2.id ? old.sent : null);
+    return {};
+  }
+  const remove = async (store, me2, b2) => {
+    await store.run("DELETE FROM alerts WHERE family=:fam AND member=? AND endpoint=?", me2.id, String(b2.endpoint || ""));
+    return {};
+  };
+  async function trial(store, me2, b2) {
+    const a2 = await store.get("SELECT * FROM alerts WHERE family=:fam AND member=? AND endpoint=?", me2.id, String(b2.endpoint || ""));
+    if (!a2) throw new Refus(404, "Activez d’abord le rappel sur cet appareil.");
+    const r2 = await push.send(a2, { title: "HOMI", body: "Le rappel des poubelles fonctionne sur cet appareil.", url: "#/maison/poubelles", tag: "essai" }, 300);
+    if (r2 === "parti") await drop(a2.id);
+    if (r2 !== "ok") throw new Refus(502, "La notification n’est pas partie. Désactivez puis réactivez le rappel.");
+    return {};
+  }
+  async function tick() {
+    const now2 = clock2.now();
+    if (now2.getHours() < FROM || now2.getHours() >= TO) return;
+    const day = addDays(iso(now2), 1), all = await base.all("SELECT a.*, m.role FROM alerts a JOIN members m ON m.id=a.member JOIN sessions s ON s.hash=a.session WHERE s.expires>? AND (a.sent IS NULL OR a.sent<>?)", Date.now(), day), by = Map.groupBy(all, (a2) => a2.family);
+    const jobs = [];
+    for (const [family, list] of by) {
+      const store = scoped(base, family), seen = {};
+      for (const a2 of list) {
+        const bins = (seen[a2.role] ??= binsOn(await listItems(store, { role: a2.role }), day)).filter((i) => !i.members?.length || i.members.includes(a2.member));
+        if (bins.length) jobs.push({ a: a2, body: `Demain : ${[...new Set(bins.map(binName))].join(", ")}.` });
+      }
+    }
+    const one2 = async ({ a: a2, body }) => {
+      if (!(await base.all("UPDATE alerts SET sent=? WHERE id=? AND (sent IS NULL OR sent<>?) RETURNING id", day, a2.id, day)).length) return;
+      const r2 = await push.send(a2, { title: "Poubelles à sortir", body, url: "#/maison/poubelles", tag: `poubelles-${day}` });
+      if (r2 === "parti") await drop(a2.id);
+      else if (r2 === "erreur") await base.run("UPDATE alerts SET sent=NULL WHERE id=?", a2.id);
+    };
+    while (jobs.length) await Promise.all(jobs.splice(0, 10).map(one2));
+  }
+  return { key: push.key, add, remove, trial, tick };
+}
+
 // server/ics.js
 init_globales();
 var RULE = { daily: "DAILY", weekly: "WEEKLY", biweekly: "WEEKLY;INTERVAL=2", monthly: "MONTHLY", quarterly: "MONTHLY;INTERVAL=3", yearly: "YEARLY" };
@@ -31180,11 +31338,12 @@ var MAX_FILE = 10 * 1024 * 1024;
 var DAY = 864e5;
 var MAX_MEMBERS = 20;
 var MAX_ITEMS = 2e4;
-function createApi(base, { providers, online = false, many = online, poll = 4, room = 0, total = 0, places = 0, defer } = {}) {
+function createApi(base, { providers, online = false, many = online, poll = 4, room = 0, total = 0, places = 0, defer, push } = {}) {
   const limiter2 = limiter(base);
   const notify = (family, what) => base.run("INSERT INTO rev(family,what,n) VALUES(?,?,1) ON CONFLICT(family,what) DO UPDATE SET n=rev.n+1", family, what);
   const revs = async (store) => Object.fromEntries((await store.all("SELECT what, n FROM rev WHERE family=:fam")).map((r2) => [r2.what, r2.n]));
   const school = schoolService(base, notify, providers, defer);
+  const alerts = alertService(base, push);
   const members = async (store, me2) => (await store.all("SELECT id, name, role, color, birth, login FROM members WHERE family=:fam ORDER BY created")).map((m2) => ({ ...m2, login: me2.role === "parent" || m2.id === me2.id ? m2.login : void 0, hasLogin: !!m2.login }));
   async function body(req2, max2 = 1e6) {
     const chunks = [];
@@ -31346,8 +31505,8 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     "POST /api/tick": async (req2) => {
       if (!online || !same2(req2.headers.get("x-tick") || "", base.sign("tick"))) throw new Refus(403, "Demande refusée.");
       await sweep();
-      const p4 = school.tick().catch(() => {
-      });
+      const p4 = Promise.all([school.tick().catch(() => {
+      }), alerts.tick().catch((e) => console.error("[rappels]", e.message))]);
       if (defer) defer(p4);
       else await p4;
       return {};
@@ -31373,6 +31532,15 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     }
   };
   const routes = [
+    ["GET", /^\/api\/rappels$/, () => ({ key: alerts.key })],
+    ["POST", /^\/api\/rappels$/, async ({ me: me2, store }, req2) => alerts.add(store, me2, req2, await json2(req2))],
+    ["POST", /^\/api\/rappels\/retirer$/, async ({ me: me2, store }, req2) => alerts.remove(store, me2, await json2(req2))],
+    ["POST", /^\/api\/rappels\/essai$/, async ({ me: me2, store }, req2) => {
+      const k2 = `essai:${me2.id}`;
+      if (await limiter2.over(k2, 10)) throw new Refus(429, BUSY);
+      await limiter2.count(k2);
+      return alerts.trial(store, me2, await json2(req2));
+    }],
     ["GET", /^\/api\/rev$/, ({ store }) => revs(store)],
     ["GET", /^\/api\/items$/, ({ me: me2, store }) => listItems(store, me2)],
     ["POST", /^\/api\/items\/(\w+)$/, async ({ me: me2, store, notify: notify2 }, req2, [kind]) => {
@@ -31633,7 +31801,7 @@ function createApi(base, { providers, online = false, many = online, poll = 4, r
     r2.headers.set("X-Robots-Tag", "noindex, nofollow");
     return r2;
   }
-  return { handle, school, sweep };
+  return { handle, school, alerts, sweep };
 }
 
 // server/supabase.js

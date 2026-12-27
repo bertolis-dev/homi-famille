@@ -1,3 +1,4 @@
+import { keepReminders } from './rappels.js';
 import { html, render, Component, useState, useEffect } from '../vendor/preact.js';
 import { API } from './config.js';
 import { S, useStore, api, loadState, start, openDialog, closeDialog } from './store.js';
@@ -40,6 +41,7 @@ function App() {
   const n = NAV.find((x) => x[0] === r[0]) || NAV[0];
   const mine = S.me && S.members?.find((m) => m.id === S.me.id)?.color;
   useEffect(() => { if (Number.isInteger(mine)) window.homiTheme?.tint(mine); }, [mine]);
+  useEffect(() => { if (S.me) keepReminders(); }, [S.me?.id]);
   useEffect(() => { document.title = S.me ? `${n[1]} · HOMI` : 'HOMI'; });
   useEffect(() => { if (S.ready && S.me && !S.recovery && !S.hello && !S.dialog) partyOnce(); });
   if (!S.ready) return S.failed ? html`<main><p role="alert">${S.failed}</p><button class="btn" onClick=${loadState}>Réessayer</button></main>` : html`<div class="boot" role="status"><${Logo} size=${56} /><b>HOMI</b><span class="soft">${late ? 'Encore un instant, HOMI se réveille.' : 'Ouverture…'}</span></div>`;

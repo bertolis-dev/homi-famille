@@ -2,7 +2,7 @@
 // `driver` : { query(sql, valeurs) → lignes, begin(fn(driver)) }.
 import { sealer, newId } from './crypto.js';
 import { TABLES, ddl, indexes, upgrade } from './schema.js';
-const VERSION = 2, names = [...Object.keys(TABLES), 'blobs'].join('|'), done = {};
+const VERSION = 3, names = [...Object.keys(TABLES), 'blobs'].join('|'), done = {};
 const translate = (sql) => (done[sql] ??= (() => { let n = 0; return sql.replace(/\?/g, () => `$${++n}`).replace(new RegExp(`\\b(FROM|JOIN|INTO|UPDATE) (${names})\\b`, 'g'), '$1 homi.$2'); })());
 const wrap = (d) => {
   const all = (sql, ...a) => d.query(translate(sql), a.map((x) => (x === undefined ? null : x)));

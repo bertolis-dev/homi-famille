@@ -26,3 +26,17 @@ self.addEventListener('fetch', (e) => {
     catch (err) { const old = await cache.match(page && VERSION ? './' : e.request, { ignoreSearch: page }); if (old) return old; throw err; }
   })());
 });
+// Rappels envoyés par le serveur, affichés même quand HOMI est fermé.
+self.addEventListener('push', (e) => {
+  let m = {}; try { m = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(m.title || 'HOMI', { body: m.body || '', tag: m.tag, icon: 'icone-192.png', lang: 'fr', data: { url: m.url } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(/^#\/[\w/-]*$/.test(e.notification.data?.url) ? e.notification.data.url : './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const [c] = await self.clients.matchAll({ type: 'window' });
+    if (c) try { await c.focus(); await c.navigate(url); return; } catch {}
+    await self.clients.openWindow(url);
+  })());
+});

@@ -35,7 +35,7 @@ Ne changez jamais `HOMI_KEY` : elle déchiffre les documents et les accès scola
 - Documents limités à 10 Mo chacun, 20 Mo par famille et 300 Mo au total. Ces limites sont dans `server/supabase.js`.
 - L'offre gratuite de Supabase ne fait pas de sauvegarde : téléchargez-en une régulièrement (Paramètres, Données). Elle met en pause un projet inutilisé pendant une semaine, après un courriel.
 - Après un déménagement, ne laissez pas tourner l'ancienne installation : les jetons Pronote ne servent qu'une fois et les deux se déconnecteraient l'une l'autre.
-- Après une modification du serveur, relancer l'étape 2. Les pages se republient à chaque envoi sur `main`.
+- Après une modification du serveur, lancer `npm run fonction` et envoyer le fichier produit : l'action « Serveur » l'installe si le secret de dépôt `SUPABASE_ACCESS_TOKEN` existe (jeton créé sur supabase.com, Account, Access Tokens ; le droit `edge_functions_write` suffit). Sinon, relancer l'étape 2. Les pages se republient à chaque envoi sur `main`.
 
 ## Plusieurs familles
 
@@ -51,6 +51,10 @@ Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscri
 ## Poubelles
 
 Maison, Poubelles : chaque collecte est un événement répété, reconnu à son titre « Poubelles : … » (`public/js/poubelles.js`). Elle suit donc l'agenda, y compris celui du téléphone, et l'accueil prévient la veille. Dans l'agenda, le filtre « Poubelles » n'affiche qu'elles. Les jours fériés sont signalés, mais HOMI ne décale pas la collecte : la règle dépend de la commune. Chaque type de déchets a sa couleur (`.b0` à `.b6`). Les calendriers officiels à importer en un geste sont dans `public/js/collectes.js`, à compléter chaque année.
+
+## Notifications
+
+Le rappel des poubelles s'active appareil par appareil (Maison, Poubelles ou Paramètres). Le serveur l'envoie la veille à partir de 19 h, au passage du quart d'heure (`server/alerts.js`), à la personne chargée de la collecte ou à tous si personne n'est désigné. `server/push.js` chiffre le message et le signe avec une clé tirée de `HOMI_KEY` : la changer obligerait à réactiver chaque appareil. Sur iPhone et iPad, HOMI doit être installé sur l'écran d'accueil (iOS 16.4 ou plus récent).
 
 ## Version
 
