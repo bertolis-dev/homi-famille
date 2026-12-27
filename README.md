@@ -52,6 +52,10 @@ Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscri
 
 Maison, Poubelles : chaque collecte est un événement répété, reconnu à son titre « Poubelles : … » (`public/js/poubelles.js`). Elle suit donc l'agenda, y compris celui du téléphone, et l'accueil prévient la veille. Dans l'agenda, le filtre « Poubelles » n'affiche qu'elles. Les jours fériés sont signalés, mais HOMI ne décale pas la collecte : la règle dépend de la commune.
 
+## Version
+
+Le numéro affiché à côté du titre est dans `public/js/version.js`. L'augmenter à chaque modification, avec `package.json` et `package-lock.json`.
+
 ## École
 
 - Mise à jour toutes les 15 minutes de 6 h à 23 h, à l'ouverture de l'application, et avec le bouton Actualiser.

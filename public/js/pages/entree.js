@@ -4,8 +4,9 @@ import { S, api, loadState, bump, ageOf, act } from '../store.js';
 import { Icon, Face, Panel, Logo } from '../ui.js';
 import { Ridge } from '../scene.js';
 import { today } from '../dates.js';
+import { VERSION } from '../version.js';
 import { MemberForm, roleName } from './family.js';
-export const Brand = () => html`<div class="brand"><${Logo} />HOMI</div>`;
+export const Brand = () => html`<div class="brand"><${Logo} /><span>HOMI</span><small aria-label=${`Version ${VERSION}`}>v${VERSION}</small></div>`;
 const TEXT = {
   new: ['Créer votre famille', 'Une minute suffit. Vous ajouterez les autres ensuite.', 'Ouvrir la maison'],
   login: ['Bon retour à la maison', 'Avec votre identifiant, ou celui choisi par un parent.', 'Se connecter'],

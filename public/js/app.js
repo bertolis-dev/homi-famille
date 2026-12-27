@@ -31,6 +31,8 @@ class Safe extends Component {
   componentDidCatch(e) { console.error(e); this.setState({ bad: true }); }
   render({ children }, { bad }) { return bad ? html`<div class="panel oops"><h2>Cette page ne s’affiche pas</h2><p class="soft">Vos données ne sont pas perdues. Rouvrez la page, ou allez dans une autre rubrique.</p><button class="btn main" style="margin-top:12px" onClick=${() => location.reload()}>Rouvrir</button></div>` : children; }
 }
+// Rouvre la page là où l'on est : données relues, et dernière version de HOMI si une nouvelle a été publiée.
+const refresh = (e) => { e.currentTarget.classList.add('busy'); location.reload(); };
 function App() {
   useStore(); const [r, setR] = useState(route()), [late, setLate] = useState(false);
   useEffect(() => { const t = setTimeout(() => setLate(true), 4000); return () => clearTimeout(t); }, []);
@@ -47,7 +49,7 @@ function App() {
   if (S.hello) return html`<${Hello} />${Toast}`;
   const Page = n[3];
   return html`${S.demo && html`<div class="demo">Démonstration : famille et notes fictives.</div>`}<div class="shell"><nav class="rail" aria-label="Navigation principale"><${Brand} />${NAV.slice(0, 13).map((x) => link(x, n[0]))}<div class="foot">${link(NAV[13], n[0])}</div></nav>
-    <main><div class="top"><${Brand} /><button class="find" aria-keyshortcuts="Control+K" onClick=${command}><${Icon} n="search" /><span>Rechercher ou ajouter</span></button><${Profile} /></div>${S.offline && html`<div class="alert" role="status">Pas de connexion. Voici la dernière version connue ; les changements reprendront au retour du réseau.</div>`}<${Safe} key=${r.join('/')}><${Page} key=${n[0] === 'maison' ? r.join('/') : n[0]} id=${r[1]} /><//></main></div>
+    <main><div class="top"><${Brand} /><button class="find" aria-keyshortcuts="Control+K" onClick=${command}><${Icon} n="search" /><span>Rechercher ou ajouter</span></button><button class="icon refresh" aria-label="Actualiser HOMI" title="Actualiser HOMI" onClick=${refresh}><${Icon} n="sync" /></button><${Profile} /></div>${S.offline && html`<div class="alert" role="status">Pas de connexion. Voici la dernière version connue ; les changements reprendront au retour du réseau.</div>`}<${Safe} key=${r.join('/')}><${Page} key=${n[0] === 'maison' ? r.join('/') : n[0]} id=${r[1]} /><//></main></div>
     <nav class="tabbar" aria-label="Navigation">${[0, 1, 2, 4].map((i) => link(NAV[i], n[0]))}<a href="#" aria-current=${[0, 1, 2, 4].includes(NAV.indexOf(n)) ? undefined : 'page'} onClick=${(e) => { e.preventDefault(); openDialog('Plus', More); }}><${Icon} n="more" />Plus</a></nav>
     <${Dialog} />${S.party && html`<${Party} />`}${Toast}`;
 }
