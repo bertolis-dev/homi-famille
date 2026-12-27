@@ -48,6 +48,10 @@ Un parent qui perd son mot de passe utilise le code de secours reçu à l'inscri
 - HOMI s'ouvre sans réseau, en lecture : `public/sw.js` garde les pages et l'appareil garde la dernière copie des données jusqu'à la déconnexion.
 - Paramètres, « Agenda du téléphone » : chaque personne crée une adresse iCalendar en lecture seule. Elle contient ce que cette personne peut voir et cesse de fonctionner quand son mot de passe change.
 
+## Poubelles
+
+Maison, Poubelles : chaque collecte est un événement répété, reconnu à son titre « Poubelles : … » (`public/js/poubelles.js`). Elle suit donc l'agenda, y compris celui du téléphone, et l'accueil prévient la veille. Dans l'agenda, le filtre « Poubelles » n'affiche qu'elles. Les jours fériés sont signalés, mais HOMI ne décale pas la collecte : la règle dépend de la commune.
+
 ## École
 
 - Mise à jour toutes les 15 minutes de 6 h à 23 h, à l'ouverture de l'application, et avec le bouton Actualiser.

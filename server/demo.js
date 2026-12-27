@@ -50,6 +50,8 @@ export async function seed({ store: base, school }) {
   add('event', { title: 'Orthodontiste', members: [L], date: d(2), time: '17:00', endTime: '17:30', type: 'Rendez-vous', driver: C });
   add('event', { title: 'Chez les grands-parents', members: [C, T, L, J], date: d(4), end: d(6), type: 'Sortie' });
   add('event', { title: 'Déplacement à Lyon', members: [T], date: today(), time: '14:00', endTime: '18:00', type: 'Travail' });
+  add('event', { title: 'Poubelles : Emballages', type: 'Autre', date: d(1), repeat: 'biweekly', members: [J], note: 'Bac jaune' });
+  add('event', { title: 'Poubelles : Ordures ménagères', type: 'Autre', date: d(3), repeat: 'weekly' });
   add('task', { title: 'Sortir les poubelles', member: J, due: today(), repeat: 'weekly', points: 5, room: 'Maison' });
   add('task', { title: 'Vider le lave-vaisselle', member: L, due: today(), repeat: 'daily', points: 3, room: 'Cuisine' });
   add('task', { title: 'Renvoyer le dossier de cantine', member: C, due: d(-1), priority: true, room: 'Administratif' });

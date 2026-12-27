@@ -1,11 +1,13 @@
 import { html, useState } from '../../vendor/preact.js';
 import { S, of, member, deadlines, rel, cap, fmt, mc, act, api, openFile, quick } from '../store.js';
 import { Land } from '../dessins.js';
-import { Seg, Head, Add, Empty, Panel, Icon, Who, addItem, editItem, canEdit, useTab } from '../ui.js';
-import { today, addDays } from '../dates.js';
+import { Seg, Head, Add, Empty, Panel, Icon, Who, addBin, addItem, editItem, canEdit, useTab } from '../ui.js';
+import { today, addDays, holidays } from '../dates.js';
+import { binName, isBin, nextBin } from '../poubelles.js';
 const when = (l, d) => d && html`<span class=${d < today() ? 'bad' : 'soft'}>${l} ${fmt.full(d)}</span>`;
 const TABS = {
   echeances: { t: 'Échéances' },
+  poubelles: { t: 'Poubelles' },
   urgences: { t: 'Urgences' },
   documents: { t: 'Documents', kind: 'paper', group: 'type', empty: 'Rangez ici papiers d’identité, contrats, garanties et factures. Les fichiers sont chiffrés.', sub: (i) => [i.ref, when('Expire le', i.expires)] },
   sante: { t: 'Santé', kind: 'health', group: 'member', empty: 'Vaccins, allergies, traitements et ordonnances de chacun.', sub: (i) => [i.type, when('Rappel le', i.next), i.note] },
@@ -22,11 +24,17 @@ function Emergency() {
     <${Panel} icon="phone" title="À appeler" action=${html`<button class="link" onClick=${() => addItem('contact', { type: 'Urgence' })}>Ajouter</button>`}>${near.length ? html`<ul class="list">${near.map((c) => html`<li key=${c.id}><div class="grow"><b>${c.title}</b><div class="small soft">${[c.type, c.address].filter(Boolean).join(' · ')}</div></div><a class="btn" href=${`tel:${c.phone.replace(/[^\d+]/g, '')}`}>${c.phone}</a></li>`)}</ul>` : html`<${Empty}>Ajoutez le médecin, un voisin ou les grands-parents avec leur numéro.<//>`}<//></div>
     <div class="row wrap"><button class="btn" onClick=${() => print()}><${Icon} n="paper" />Imprimer cette fiche</button></div></div>`;
 }
+const EVERY = { weekly: 'toutes les semaines', biweekly: 'une semaine sur deux', monthly: 'tous les mois' };
+function Bins() {
+  const t = today(), l = of('event').filter(isBin).map((i) => ({ i, d: nextBin(i, t) })).sort((a, b) => ((a.d || '9') < (b.d || '9') ? -1 : 1));
+  if (!l.length) return html`<section class="panel"><${Empty} icon="trash" title="Quand passent les poubelles ?" action=${html`<${Add} onClick=${addBin}>Ajouter une collecte<//>`}>Notez chaque collecte une fois : HOMI l’inscrit dans l’agenda et vous prévient la veille. S’il y a deux passages par semaine, ajoutez-en deux.<//></section>`;
+  return html`<${Panel} title="Prochains passages"><ul class="list">${l.map(({ i, d }) => { const off = d && holidays(+d.slice(0, 4))[d]; return html`<li key=${i.id}><button class="open" onClick=${() => editItem(i)}><b>${binName(i)}</b><div class="small soft">${[d ? cap(fmt.long(d)) : 'Terminé', EVERY[i.repeat]].filter(Boolean).join(', ')}</div>${i.note && html`<div class="small soft pre">${i.note}</div>`}${off && html`<div class="small bad">Jour férié (${off}) : vérifiez si la collecte est décalée.</div>`}</button><span class="row wrap">${(i.members || []).map((m) => html`<${Who} key=${m} id=${m} />`)}</span>${d && html`<span class="tag ${d <= addDays(t, 1) ? 'sun' : ''}">${cap(rel(d))}</span>`}</li>`; })}</ul><//>`;
+}
 export function House({ id }) {
   const [saved, setSaved] = useTab('maison', 'echeances'), tab = TABS[id] ? id : saved, setTab = (k) => { setSaved(k); if (id) location.hash = '#/maison'; }, T = TABS[tab] || TABS.echeances, items = T.kind ? of(T.kind) : [];
   const keys = [...new Set(items.map((i) => i[T.group] || ''))].sort(), title = (k) => (T.group === 'member' ? member(k)?.name : k) || 'Autre', dl = T.kind ? [] : deadlines(365);
-  return html`<${Head} title="Maison">${T.kind && canEdit(T.kind) && html`<${Add} onClick=${() => addItem(T.kind)} />`}<//><div class="tools"><${Seg} label="Rubrique" value=${tab} set=${setTab} options=${Object.entries(TABS).map(([k, x]) => [k, x.t])} /></div>
-    ${T === TABS.urgences ? html`<${Emergency} />` : !T.kind ? html`<${Panel} title="Les douze prochains mois">${dl.length ? html`<ul class="list">${dl.map((d, i) => html`<li key=${i}><button class="open" onClick=${() => editItem(d.item)}><b>${d.label}</b><div class="small soft">${cap(fmt.long(d.date))}</div></button><span class="tag ${d.date < today() ? 'bad' : d.date <= addDays(today(), 30) ? 'sun' : ''}">${cap(rel(d.date))}</span></li>`)}</ul>` : html`<${Empty}>Les dates limites de vos documents, vaccins, véhicules, animaux et contrats se regroupent ici toutes seules.<//>`}<//>`
+  return html`<${Head} title="Maison">${T.kind && canEdit(T.kind) && html`<${Add} onClick=${() => addItem(T.kind)} />`}${T === TABS.poubelles && html`<${Add} onClick=${addBin} />`}<//><div class="tools"><${Seg} label="Rubrique" value=${tab} set=${setTab} options=${Object.entries(TABS).map(([k, x]) => [k, x.t])} /></div>
+    ${T === TABS.poubelles ? html`<${Bins} />` : T === TABS.urgences ? html`<${Emergency} />` : !T.kind ? html`<${Panel} title="Les douze prochains mois">${dl.length ? html`<ul class="list">${dl.map((d, i) => html`<li key=${i}><button class="open" onClick=${() => editItem(d.item)}><b>${d.label}</b><div class="small soft">${cap(fmt.long(d.date))}</div></button><span class="tag ${d.date < today() ? 'bad' : d.date <= addDays(today(), 30) ? 'sun' : ''}">${cap(rel(d.date))}</span></li>`)}</ul>` : html`<${Empty}>Les dates limites de vos documents, vaccins, véhicules, animaux et contrats se regroupent ici toutes seules.<//>`}<//>`
       : !items.length ? html`<section class="panel"><${Empty} icon=${{ paper: 'paper', health: 'star', stock: 'house' }[T.kind]} title=${T.t} action=${canEdit(T.kind) && html`<${Add} onClick=${() => addItem(T.kind)} />`}>${T.empty}<//></section>` : T.group ? html`<div class="cols even first">${keys.map((k) => html`<${Panel} key=${k} title=${title(k)}><ul class="list">${items.filter((i) => (i[T.group] || '') === k).map((i) => html`<${Row} key=${i.id} i=${i} T=${T} />`)}</ul><//>`)}</div>` : html`<section class="panel"><ul class="list">${items.map((i) => html`<${Row} key=${i.id} i=${i} T=${T} />`)}</ul></section>`}`;
 }
 const KITS = { Essentiels: ['Pièces d’identité', 'Carte européenne d’assurance maladie', 'Chargeurs', 'Trousse de toilette', 'Médicaments', 'Pyjama', 'Sous-vêtements'], Plage: ['Maillot de bain', 'Crème solaire', 'Serviette de plage', 'Lunettes de soleil', 'Chapeau'], Montagne: ['Manteau chaud', 'Gants', 'Bonnet', 'Chaussures de marche', 'Gourde'], Bébé: ['Couches', 'Biberons', 'Doudou', 'Lit parapluie'] };

@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../../vendor/preact.js';
 import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays, schoolDay, api, quick, nextBirthday } from '../store.js';
 import { Icon, Who, Face, Empty, Panel, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';
+import { binName, binsOn, isBin } from '../poubelles.js';
 import { RoutineList } from './tasks.js';
 import { Ridge, phase } from '../scene.js';
 import { PartyBanner } from '../fete.js';
@@ -42,6 +43,11 @@ function Day({ day }) {
     <ul class="list daylist">${lanes.flatMap((l) => l.blocks.map((b) => ({ ...b, m: l.m }))).sort((x, y) => (x.a < y.a ? -1 : 1)).map((b) => html`<li key=${b.m.id + b.key}><span class="num" style="width:3.1rem;font-weight:600">${b.a}</span><button class="open" onClick=${() => openBlock(b)}><b>${b.title}</b><div class="small soft">Jusqu’à ${b.z}${b.sub ? ` · ${b.sub}` : ''}</div></button>${b.m.id === '*' ? html`<span class="small soft">Tous</span>` : html`<${Who} id=${b.m.id} />`}</li>`)}</ul>
     ${free && !whole.length && html`<${Empty}>Rien de prévu. Profitez-en.<//>`}`;
 }
+// La veille d'une collecte, pour sortir le bac à temps.
+function BinsTomorrow() {
+  const d = addDays(today(), 1), l = binsOn(S.items, d), off = holidays(+d.slice(0, 4))[d], who = [...new Set(l.flatMap((i) => i.members || []))];
+  return l.length ? html`<section class="panel" aria-label="Poubelles" style="margin-bottom:18px"><div class="row"><${Icon} n="trash" /><a class="grow" href="#/maison/poubelles" style="color:inherit;text-decoration:none"><b>Poubelles à sortir ce soir : ${l.map(binName).join(', ')}</b><div class="small ${off ? 'bad' : 'soft'}">${off ? `Demain est férié (${off}) : vérifiez si la collecte est décalée.` : 'La collecte passe demain.'}</div></a>${who.map((m) => html`<${Who} key=${m} id=${m} />`)}</div></section>` : null;
+}
 export function Home() {
   const [shift, setShift] = useState(0), t = today(), day = addDays(t, shift);
   // À l'accueil, un enfant voit d'abord ce qui le concerne ; le reste est dans les rubriques.
@@ -54,11 +60,11 @@ export function Home() {
   const notes = of('note').sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || b.created - a.created).slice(0, 5), news = S.school.news.filter((n) => pupils.some((s) => s.id === n.student)).slice(0, 5);
   const hol = holidays(+day.slice(0, 4))[day], vac = S.vac.find((v) => v.start <= day && v.end >= day);
   const routineKids = (isParent() ? kids() : [member(S.me.id)]).filter((k) => k && of('routine').some((r) => r.member === k.id));
-  const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event'), day, day).length;
+  const now = phase(), many = (n, one, more) => `${n} ${n > 1 ? more : one}`, meets = expandEvents(of('event').filter((e) => !isBin(e)), day, day).length;
   const sum = [!shift && (tasks.length ? many(tasks.length, 'chose à faire', 'choses à faire')  : 'rien d’urgent'), meets > 0 && many(meets, 'rendez-vous', 'rendez-vous'), hw.length > 0 && many(hw.length, 'devoir à venir', 'devoirs à venir')].filter(Boolean).join(', ') || 'rien de prévu';
   const soon = S.members.filter((m) => m.birth).map((m) => ({ m, ...nextBirthday(m) })).filter((b) => b.days > 0 && b.days <= 30 && b.age > 0).sort((a, b) => a.days - b.days)[0];
   return html`<header class=${`hello ${now}`}><div><p>${cap(fmt.long(day))}</p><h1>${shift ? 'Demain' : `${now === 'soir' || now === 'nuit' ? 'Bonsoir' : 'Bonjour'} ${S.me.name}`}</h1><p>${cap(sum)}.${soon ? ` ${soon.m.id !== S.me.id ? `${soon.m.name} fête ses` : isParent() ? 'Vous fêtez vos' : 'Tu fêtes tes'} ${soon.age} an${soon.age > 1 ? 's' : ''} ${soon.days === 1 ? 'demain' : `dans ${soon.days} jours`}.` : ''}</p><div class="row wrap"><button class="btn" onClick=${() => setShift(shift ? 0 : 1)}>${shift ? 'Voir aujourd’hui' : 'Voir demain'}</button><${Add} onClick=${command} /></div></div><${Ridge} when=${now} /></header>
-    <${PartyBanner} /><${Start} />
+    <${PartyBanner} /><${Start} />${!shift && html`<${BinsTomorrow} />`}
     <section class="panel" aria-label="La journée">${(hol || vac) && html`<p class="small" style="margin-bottom:10px"><span class="tag sun">${hol || vac.title}</span></p>`}<${Day} day=${day} /></section>
     <div class="cols"><div class="stack">
       <${Panel} icon="tasks" title="À faire aujourd’hui" action=${html`<a class="link" href="#/taches">Tout voir</a>`}>${tasks.length ? html`<ul class="list">${tasks.slice(0, 8).map((x) => html`<${TaskRow} key=${x.id} t=${x} />`)}</ul>` : html`<${Empty}>Tout est fait pour aujourd’hui.<//>`}<//>

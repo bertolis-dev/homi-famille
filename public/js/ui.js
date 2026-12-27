@@ -2,6 +2,7 @@ import { html, useState, useEffect, useRef } from '../vendor/preact.js';
 import { S, api, act, member, openDialog, closeDialog, of, rel, openFile, quick, toast } from './store.js';
 import { KINDS, optionLabel } from './schema.js';
 import { today } from './dates.js';
+import { BIN, binFields, isBin } from './poubelles.js';
 const P = {
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', lock: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3', sos: 'M12 4l9 16H3zM12 10v4M12 17h.01', paper: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', phone: 'M8 3h8v18H8zM11 18h2', gift: 'M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-5 0-5-4-3-4s3 4 3 4c0 0 1-4 3-4s2 4-3 4', chart: 'M4 19h16M5 15l5-5 3 3 6-7',
   car: 'M3 17v-5l2.500-5.500h13L21 12v5zM3 12h18M6 17v2M18 17v2M7 14.500h1M16 14.500h1', paw: 'M12 12c-3 0-5.500 3-5.500 5.500 0 2.500 3 2.500 5.500 1.500 2.500 1 5.500 1 5.500-1.500C17.500 15 15 12 12 12zM5 9.500v1.500M9.500 5v2M14.500 5v2M19 9.500v1.500',
@@ -59,8 +60,8 @@ function FileInput({ f, v, set }) {
 }
 // Leur suppression efface aussi ce qu'ils contiennent : on ne propose pas de les remettre.
 const WHOLE = ['trip', 'routine', 'list', 'vehicle', 'pet'];
-export function ItemForm({ kind, item, preset, after }) {
-  const K = KINDS[kind], start = {};
+export function ItemForm({ kind, item, preset, after, fields }) {
+  const K = fields ? { fields } : KINDS[kind], start = {};
   for (const f of K.fields) { const v = item?.[f.key] ?? preset?.[f.key]; start[f.key] = v !== undefined ? (f.type === 'money' ? String(v / 100).replace('.', ',') : v) : f.type === 'select' ? f.options[0][0] : f.type === 'member' && f.required ? S.members[0]?.id : undefined; }
   const [v, setV] = useState(start), [err, setErr] = useState(''), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
   const save = async (e) => {
@@ -76,7 +77,8 @@ export function ItemForm({ kind, item, preset, after }) {
 }
 export const canEdit = (kind) => KINDS[kind].write === 'all';
 export const addItem = (kind, preset, after) => openDialog(`Ajouter ${KINDS[kind].name}`, () => html`<${ItemForm} kind=${kind} preset=${preset} after=${after} />`);
-export const editItem = (item, after) => canEdit(item.kind) ? openDialog(`Modifier ${KINDS[item.kind].name}`, () => html`<${ItemForm} kind=${item.kind} item=${item} after=${after} />`) : openDialog(item.title, () => html`<${Details} item=${item} />`);
+export const addBin = () => openDialog('Ajouter une collecte', () => html`<${ItemForm} kind="event" preset=${BIN} fields=${binFields} />`);
+export const editItem = (item, after) => isBin(item) ? openDialog('Modifier une collecte', () => html`<${ItemForm} kind="event" item=${item} after=${after} fields=${binFields} />`) : canEdit(item.kind) ? openDialog(`Modifier ${KINDS[item.kind].name}`, () => html`<${ItemForm} kind=${item.kind} item=${item} after=${after} />`) : openDialog(item.title, () => html`<${Details} item=${item} />`);
 export function Details({ item }) {
   const val = (f) => { const v = item[f.key]; if (v === undefined || v === '' || v === false || f.key === 'title') return null; if (f.type === 'member') return member(v)?.name; if (f.type === 'members') return v.map((m) => member(m)?.name).filter(Boolean).join(', '); if (f.type === 'date') return v.split('-').reverse().join('/'); if (f.type === 'money') return `${v / 100} €`; if (f.type === 'file') return html`<button type="button" class="link" onClick=${() => openFile(v)}>Ouvrir le fichier</button>`; if (f.type === 'ref') return S.items.find((i) => i.id === v)?.title; return f.options ? f.options.find((o) => o[0] === v)?.[1] : v === true ? 'Oui' : v; };
   return html`<dl class="stack">${KINDS[item.kind].fields.map((f) => { const x = val(f); return x ? html`<div key=${f.key}><dt class="small soft">${f.label}</dt><dd class="pre">${x}</dd></div>` : null; })}</dl>`;
