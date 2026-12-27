@@ -2,6 +2,10 @@
 // rien n'est envoyé au site, et rien n'est enregistré avant l'accord de la personne.
 import { KINDS } from './schema.js';
 const KEYS = KINDS.contact.fields.filter((f) => !['member', 'members', 'file'].includes(f.type));
+// Itinéraire dans Waze : l'application si elle est installée, sinon son site.
+export const waze = (address) => `https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`;
+// Ce que la fiche reçue apporte à un contact déjà noté : seulement les champs encore vides.
+export const missingIn = (c, x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'title' && !c[k]));
 export const toLink = (list) => `#/contacts/nouveaux/${encodeURIComponent(JSON.stringify(list))}`;
 export function fromLink(hash) {
   try {

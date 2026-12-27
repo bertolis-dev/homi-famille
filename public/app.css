@@ -228,3 +228,7 @@ dialog:not([open]){display:none}dialog.simple[open]{display:block;position:fixed
 .ev.bin{border-left-width:6px;background:color-mix(in srgb,var(--c) 24%,var(--mix))}
 .sort:before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:3px;background:var(--c);vertical-align:-1px}
 @media(max-width:760px){.month .ev.bin{background:var(--c)}}
+/* Contacts : appeler et y aller */
+.go{flex:none;gap:8px}
+a.person{height:auto;min-height:52px}
+@media(max-width:560px){.reach{flex-wrap:wrap}.reach a{flex:1 1 60px}.list>li:has(>.go){flex-wrap:wrap}.list>li>.go{margin-left:auto}.list>li:has(>.go)>.person{flex:1 1 190px}}
