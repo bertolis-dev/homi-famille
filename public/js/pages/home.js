@@ -3,6 +3,7 @@ import { S, of, mc, member, kids, isParent, fmt, cap, rel, deadlines, birthdays,
 import { Icon, Who, Face, Empty, Panel, Add, TaskRow, addItem, editItem } from '../ui.js';
 import { today, addDays, expandEvents, holidays } from '../dates.js';
 import { binColor, binName, binsOn, isBin, isOfficial } from '../poubelles.js';
+import { QuickCalls } from './contacts.js';
 import { RoutineList } from './tasks.js';
 import { Ridge, phase } from '../scene.js';
 import { PartyBanner } from '../fete.js';
@@ -71,6 +72,7 @@ export function Home() {
       ${routineKids.map((k) => html`<${Panel} key=${k.id} icon="check" title=${`Routine de ${k.name}`}><${RoutineList} kid=${k.id} /><//>`)}
       ${(S.school.students.length > 0) && html`<${Panel} icon="school" title="Devoirs à venir" action=${html`<a class="link" href="#/ecole">Ouvrir l’école</a>`}>${hw.length ? html`<ul class="list">${hw.slice(0, 8).map((h, i) => html`<${HwRow} key=${h.s.id + h.id + i} h=${h} s=${h.s} who />`)}</ul>` : html`<${Empty}>Aucun devoir dans les trois prochains jours.<//>`}<//>`}
     </div><div class="stack">
+      <${QuickCalls} />
       <${Panel} icon="meal" title="Au menu" action=${html`<a class="link" href="#/repas">La semaine</a>`}>${meals.length ? html`<ul class="list">${meals.sort((a, b) => (a.slot < b.slot ? -1 : 1)).map((m) => html`<li key=${m.id}><span class="small soft" style="width:3rem">${m.slot}</span><b>${m.title}</b></li>`)}</ul>` : html`<${Empty}>Aucun repas prévu aujourd’hui.<//>`}
         <p class="small" style="padding-top:8px"><a href="#/courses">${shop.length ? `${shop.length} article${shop.length > 1 ? 's' : ''} à acheter` : 'La liste de courses est vide'}</a></p><//>
       ${news.length > 0 && html`<${Panel} icon="star" title="Du nouveau à l’école"><ul class="list">${news.map((n) => { const s = S.school.students.find((x) => x.id === n.student); return html`<li key=${n.id}><div class="grow"><b>${n.title}</b><div class="small soft">${n.body}</div></div>${s && (s.member ? html`<${Who} id=${s.member} />` : html`<span class="small soft">${s.name}</span>`)}</li>`; })}</ul><//>`}

@@ -5,6 +5,12 @@ import { Seg, Head, Add, Empty, Panel, Icon, Who, addItem, editItem, useTab } fr
 import { flat } from '../courses.js';
 const num = (n) => n.replace(/[^\d+]/g, ''), first = (a, b) => !!b.favorite - !!a.favorite || a.title.localeCompare(b.title, 'fr');
 const Badge = ({ c }) => { const w = c.title.replace(/^(dr|docteur|m\.|mme|mlle)\s+/i, '').split(/[\s-]+/).filter(Boolean), k = [...c.title].reduce((a, x) => a + x.codePointAt(0), 0) % 6; return html`<span class=${`face m${k}`} aria-hidden="true">${((w[0] || c.title)[0] + (w[1]?.[0] || '')).toUpperCase()}</span>`; };
+const Call = ({ c: x }) => html`<a class="btn callme" href=${`tel:${num(x.phone)}`} aria-label=${`Appeler ${x.title}`}><${Icon} n="call" /><span class="num">${x.phone}</span></a>`;
+// À l'accueil : les favoris qui ont un numéro, à appeler en un appui.
+export function QuickCalls() {
+  const l = of('contact').filter((c) => c.phone).sort(first), fav = l.filter((c) => c.favorite);
+  return l.length ? html`<${Panel} icon="phone" title="Appeler" action=${html`<a class="link" href="#/contacts">Tous les contacts</a>`}>${fav.length ? html`<ul class="list">${fav.slice(0, 6).map((c) => html`<li key=${c.id}><a class="open row person" href=${`#/contacts/${c.id}`}><${Badge} c=${c} /><span class="grow"><b>${c.title}</b>${c.job && html`<span class="small soft">${c.job}</span>`}</span></a><${Call} c=${c} /></li>`)}</ul>` : html`<${Empty}>Mettez un contact en favori pour l’appeler d’ici.<//>`}<//>` : null;
+}
 const create = (type) => addItem('contact', { type: type || 'Autre' }, (r) => { if (r) location.hash = `#/contacts/${r.id}`; });
 const text = (c) => [c.title, c.job, c.phone, c.phone2, c.email, c.address].filter(Boolean).join('\n');
 async function share(c) {
@@ -27,5 +33,5 @@ export function Contacts({ id }) {
   const list = all.filter((x) => (!on || x.type === on) && (!t || flat([x.title, x.job, x.type, x.address, x.note].filter(Boolean).join(' ')).includes(t) || (dig.length > 1 && [x.phone, x.phone2].some((p) => p && p.replace(/\D/g, '').includes(dig)))));
   return html`<${Head} title="Contacts"><${Add} onClick=${() => create(on)}>Créer un contact<//><//>
     <div class="stack"><input type="search" aria-label="Chercher un contact" placeholder="Nom, métier ou numéro" value=${q} onInput=${(e) => setQ(e.target.value)} />${types.length > 1 && html`<div><${Seg} label="Catégorie" value=${on} set=${setType} options=${[['', 'Tous'], ...types.map((x) => [x, x])]} /></div>`}
-    <section class="panel">${list.length ? html`<ul class="list">${list.map((x) => html`<li key=${x.id}><a class="open row person" href=${`#/contacts/${x.id}`}><${Badge} c=${x} /><span class="grow"><b>${x.title}</b><span class="small soft">${[x.favorite && 'Favori', x.job || (x.type !== 'Autre' && x.type)].filter(Boolean).join(' · ')}</span></span></a>${x.phone && html`<a class="btn callme" href=${`tel:${num(x.phone)}`} aria-label=${`Appeler ${x.title}`}><${Icon} n="call" /><span class="num">${x.phone}</span></a>`}</li>`)}</ul>` : html`<${Empty}>Aucun contact ne correspond.<//>`}</section></div>`;
+    <section class="panel">${list.length ? html`<ul class="list">${list.map((x) => html`<li key=${x.id}><a class="open row person" href=${`#/contacts/${x.id}`}><${Badge} c=${x} /><span class="grow"><b>${x.title}</b><span class="small soft">${[x.favorite && 'Favori', x.job || (x.type !== 'Autre' && x.type)].filter(Boolean).join(' · ')}</span></span></a>${x.phone && html`<${Call} c=${x} />`}</li>`)}</ul>` : html`<${Empty}>Aucun contact ne correspond.<//>`}</section></div>`;
 }
